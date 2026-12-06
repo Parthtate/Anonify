@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import axios, { AxiosError } from 'axios';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -23,10 +23,17 @@ import { ApiResponse } from '@/types/ApiResponse';
 
 const MIN_LENGTH = 10;
 const MAX_LENGTH = 300;
+const VISIBLE_PROMPTS = 3;
 
 type SendError = { title: string; detail: string };
 
-export function ComposeNote({ username }: { username: string }) {
+type ComposeNoteProps = {
+  username: string;
+  /** The recipient's role pool, already rotated for the day by the page. */
+  prompts: readonly string[];
+};
+
+export function ComposeNote({ username, prompts }: ComposeNoteProps) {
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof messageSchema>>({
@@ -38,24 +45,15 @@ export function ComposeNote({ username }: { username: string }) {
 
   const [sendError, setSendError] = useState<SendError | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [isShuffling, setIsShuffling] = useState(false);
-
-  const fetchSuggestions = useCallback(async () => {
-    setIsShuffling(true);
-    try {
-      const { data } = await axios.post<{ suggestions: string[] }>('/api/suggest-messages');
-      setSuggestions(data.suggestions ?? []);
-    } catch {
-      setSuggestions([]);
-    } finally {
-      setIsShuffling(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchSuggestions();
-  }, [fetchSuggestions]);
+  // The pool ships with the page, so there is no request to make and no loading
+  // state to show. The window advances by three and wraps, so a visitor never sees
+  // the same prompt twice until they have been through the whole list.
+  const [start, setStart] = useState(0);
+  const visible = Array.from(
+    { length: Math.min(VISIBLE_PROMPTS, prompts.length) },
+    (_, index) => prompts[(start + index) % prompts.length]
+  );
+  const shuffle = () => setStart((current) => (current + VISIBLE_PROMPTS) % prompts.length);
 
   const onSubmit = async (data: z.infer<typeof messageSchema>) => {
     setIsSending(true);
@@ -121,7 +119,7 @@ export function ComposeNote({ username }: { username: string }) {
                       {...field}
                       rows={6}
                       maxLength={MAX_LENGTH}
-                      placeholder="Something honest, kind, or curious…"
+                      placeholder={prompts[0] ? `e.g. ${prompts[0]}` : 'Something honest, kind, or curious…'}
                       className="min-h-[9rem] resize-y border-leaf bg-stone-50 font-display text-lg leading-relaxed text-stone-800 placeholder:font-sans placeholder:text-base placeholder:text-stone-400 focus-visible:ring-olive"
                     />
                   </FormControl>
@@ -188,36 +186,29 @@ export function ComposeNote({ username }: { username: string }) {
             <Button
               variant="ghost"
               size="sm"
-              onClick={fetchSuggestions}
-              disabled={isShuffling}
+              onClick={shuffle}
+              disabled={prompts.length <= VISIBLE_PROMPTS}
               className="-mr-2 text-stone-600 hover:bg-stone-100 hover:text-stone-900"
             >
-              <RefreshCcw
-                className={cn('mr-2 h-4 w-4', isShuffling && 'animate-spin')}
-                aria-hidden="true"
-              />
+              <RefreshCcw className="mr-2 h-4 w-4" aria-hidden="true" />
               Shuffle
             </Button>
           </div>
           <p className="mt-1 text-xs text-stone-500">
             Tap one to use it as your note, then edit freely.
           </p>
-          <ul className="mt-4 space-y-2" aria-busy={isShuffling}>
-            {suggestions.length === 0
-              ? [0, 1, 2].map((i) => (
-                  <li key={i} className="h-11 animate-pulse rounded-lg bg-stone-100" />
-                ))
-              : suggestions.map((text) => (
-                  <li key={text}>
-                    <button
-                      type="button"
-                      onClick={() => applySuggestion(text)}
-                      className="w-full rounded-lg border border-leaf bg-stone-50 px-3 py-2.5 text-left text-sm text-stone-800 transition-[color,background-color,border-color,transform] duration-200 hover:border-sage hover:bg-stone-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive motion-reduce:transition-none motion-reduce:active:scale-100"
-                    >
-                      {text}
-                    </button>
-                  </li>
-                ))}
+          <ul className="mt-4 space-y-2">
+            {visible.map((text) => (
+              <li key={text}>
+                <button
+                  type="button"
+                  onClick={() => applySuggestion(text)}
+                  className="w-full rounded-lg border border-leaf bg-stone-50 px-3 py-2.5 text-left text-sm text-stone-800 transition-[color,background-color,border-color,transform] duration-200 hover:border-sage hover:bg-stone-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive motion-reduce:transition-none motion-reduce:active:scale-100"
+                >
+                  {text}
+                </button>
+              </li>
+            ))}
           </ul>
         </section>
 

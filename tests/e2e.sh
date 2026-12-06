@@ -8,7 +8,8 @@
 # database with real users: it deletes accounts matching /^(e2e_|tmp_|anonify_demo)/,
 # plus any account holding E2E_EMAIL (the suite signs up with that address, and a
 # leftover verified account on it would block sign-up), and clears the rate-limit
-# buckets so the suite is repeatable.
+# buckets so the suite is repeatable. Reports are NOT cleared wholesale — only the
+# suite's own probe rows are removed, because real reported notes are training data.
 #
 # E2E_EMAIL must be a real inbox you control. It falls back to BREVO_SENDER_EMAIL,
 # which only works while the sender is a mailbox: once the sender is a no-reply
@@ -23,6 +24,12 @@ P="Test@12345"
 NEWP="Fresh@98765"
 EMAIL=$(awk -F= '/^E2E_EMAIL=/{print $2}' .env | tr -d '[:space:]')
 EMAIL=${EMAIL:-$(awk -F= '/^BREVO_SENDER_EMAIL=/{print $2}' .env | tr -d '[:space:]')}
+# Signed up with the local part upper-cased on purpose. Emails are stored lowercase
+# and every lookup normalises to match, so an address typed with a capital letter must
+# still be findable — it used to be written verbatim and then never found again, which
+# silently broke password reset and sign-in by email.
+EMAIL_MIXED=$(printf '%s' "$EMAIL" | awk -F@ '{print toupper($1)"@"$2}')
+EMAIL_LOWER=$(printf '%s' "$EMAIL" | tr 'A-Z' 'a-z')
 JAR=$(mktemp)
 PASS=0
 FAIL=0
@@ -52,7 +59,7 @@ const fs=require('fs');
 const env=Object.fromEntries(fs.readFileSync('.env','utf8').split(/\r?\n/).filter(l=>l.includes('=')).map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1).trim()]));
 const m=require('mongoose');const crypto=require('crypto');
 m.connect(env.MONGODB_URI,{serverSelectionTimeoutMS:10000}).then(async()=>{
-  const col=m.connection.collection('users');const rl=m.connection.collection('ratelimits');
+  const col=m.connection.collection('users');const rl=m.connection.collection('ratelimits');const rep=m.connection.collection('reports');
   $1
   process.exit(0);
 }).catch(e=>{console.log('DBERR '+e.message.slice(0,90));process.exit(1)});
@@ -65,8 +72,30 @@ dbnode "const r=await col.deleteMany({\$or:[{username:/^(e2e_|tmp_|anonify_demo)
 
 echo "--- sign-up and verification ---"
 req GET "/api/check-username-unique?username=$U";              check "username availability" 200 "unique"
-req POST /api/sign-up "{\"username\":\"$U\",\"email\":\"$EMAIL\",\"password\":\"$P\"}"
+req POST /api/sign-up "{\"username\":\"tmp_age1\",\"email\":\"$EMAIL\",\"password\":\"$P\"}"
+                                                                check "sign-up without the 18+ flag is refused" 400 "18 or older"
+req POST /api/sign-up "{\"username\":\"tmp_age2\",\"email\":\"$EMAIL\",\"password\":\"$P\",\"confirmedAdult\":false}"
+                                                                check "sign-up with 18+ declined is refused" 400 "18 or older"
+req POST /api/sign-up "{\"username\":\"has space\",\"email\":\"$EMAIL\",\"password\":\"$P\",\"confirmedAdult\":true}"
+                                                                check "sign-up rejects a bad username" 400
+req POST /api/sign-up "{\"username\":\"tmp_pw\",\"email\":\"$EMAIL\",\"password\":\"123\",\"confirmedAdult\":true}"
+                                                                check "sign-up rejects a short password" 400
+req POST /api/sign-up "{\"username\":\"$U\",\"email\":\"$EMAIL_MIXED\",\"password\":\"$P\",\"confirmedAdult\":true}"
                                                                 check "sign-up (sends a real email)" 201
+STORED=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u?u.email:'NOUSER')")
+if [ "$STORED" = "$EMAIL_LOWER" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s %s\n' "mixed-case email stored lowercase" "$STORED"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s stored "%s" want "%s"\n' "mixed-case email stored lowercase" "$STORED" "$EMAIL_LOWER"
+fi
+AGEAT=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u&&u.ageConfirmedAt?'YES':'NO')")
+if [ "$AGEAT" = "YES" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s recorded\n' "18+ affirmation stored on the account"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s ageConfirmedAt missing\n' "18+ affirmation stored on the account"
+fi
+req POST /api/sign-up "{\"username\":\"$U\",\"email\":\"tmp_other@example.invalid\",\"password\":\"$P\",\"confirmedAdult\":true}"
+                                                                check "taken username is 400, not 500" 400 "already taken"
 OTP=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u?u.verifyCode:'NOUSER')")
 echo "      code from DB: $OTP"
 req POST /api/verify-code "{\"username\":\"$U\",\"code\":\"000000\"}"; check "wrong code rejected" 400 "Incorrect"
@@ -87,10 +116,30 @@ signin "no_such_user_zz" "whatever";   check "unknown user: no account enumerati
 signin "$U" "wrongpassword";           check "wrong password: same message" ERR "not%20right"
 signin "$U" "$P";                      check "valid credentials sign in" 200
 req GET /api/auth/session;             check "session carries the username" 200 "\"username\":\"$U\""
+signin "$EMAIL_MIXED" "$P";            check "sign-in by email ignores casing" 200
 
 echo "--- inbox and settings ---"
 req GET /api/get-messages;             check "empty inbox returns []" 200 "\"messages\":[]"
 req GET /api/accept-messages;          check "accepting is on by default" 200 "\"isAcceptingMessages\":true"
+                                       check "settings carry the prompt role" 200 "\"role\":\"student\""
+req POST /api/role '{"role":"teacher"}';              check "role can be changed" 200 "teacher"
+req POST /api/role '{"role":"wizard"}';               check "unknown role refused" 400 "Unknown role"
+req POST /api/role '{"role":123}';                    check "non-string role refused" 400
+req GET /api/accept-messages;          check "changed role persists" 200 "\"role\":\"teacher\""
+
+echo "--- role-based prompts on the public page ---"
+PAGE=$(curl -s "$B/u/$U")
+if printf '%s' "$PAGE" | grep -q "never skip"; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s teacher pool served\n' "public page shows role-matched prompts"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s teacher prompt not in the HTML\n' "public page shows role-matched prompts"
+fi
+if printf '%s' "$PAGE" | grep -q "historical figure"; then
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s old generic pool still present\n' "generic prompt pool is gone"
+else
+  PASS=$((PASS+1)); printf 'PASS  %-48s replaced by role pools\n' "generic prompt pool is gone"
+fi
+req POST /api/suggest-messages;        check "retired suggestions endpoint is gone" 404
 
 echo "--- moderation (public endpoint) ---"
 SESSION_JAR=$JAR; JAR=$(mktemp)
@@ -117,6 +166,30 @@ SESSION_JAR=$JAR; JAR=$(mktemp)
 req POST /api/send-message "{\"username\":\"$U\",\"content\":\"$CLEAN\"}";  check "paused inbox refuses notes" 403
 JAR=$SESSION_JAR
 req POST /api/accept-messages '{"acceptMessages":true}';     check "resume the inbox" 200
+echo "--- reporting and the labelling loop ---"
+dbnode "await rep.deleteMany({content:/E2E REPORT PROBE/});" >/dev/null
+SESSION_JAR=$JAR; JAR=$(mktemp)
+req POST /api/send-message "{\"username\":\"$U\",\"content\":\"E2E REPORT PROBE - this note is about to be reported.\"}" >/dev/null
+JAR=$SESSION_JAR
+RID=$(dbnode "const u=await col.findOne({username:process.argv[1]});const m=(u.messages||[]).find(x=>/E2E REPORT PROBE/.test(x.content));console.log(m?String(m._id):'NONE')")
+echo "      probe note id: $RID"
+req POST "/api/report-message/not-an-objectid";              check "malformed id on report is 404" 404
+req POST "/api/report-message/$RID";                         check "report a note" 200 "reported"
+req POST "/api/report-message/$RID";                         check "reporting it again is 404" 404
+LABEL=$(dbnode "const r=await rep.findOne({content:/E2E REPORT PROBE/});console.log(r?(r.score!==undefined?'YES':'NOSCORE'):'NONE')")
+if [ "$LABEL" = "YES" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s label stored with a score\n' "report writes a training label"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s got %s\n' "report writes a training label" "$LABEL"
+fi
+ANON=$(dbnode "const r=await rep.findOne({content:/E2E REPORT PROBE/});console.log(r&&!r.userId&&!r.username&&!r.ip?'YES':'NO')")
+if [ "$ANON" = "YES" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s no identifying fields\n' "report label is anonymous"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s label carries an identifier\n' "report label is anonymous"
+fi
+dbnode "await rep.deleteMany({content:/E2E REPORT PROBE/});" >/dev/null
+
 req DELETE "/api/delete-message/$MID";                       check "delete one note" 200
 req DELETE "/api/delete-message/$MID";                       check "deleting it again is 404" 404
 SESSION_JAR=$JAR; JAR=$(mktemp)
@@ -126,14 +199,32 @@ JAR=$SESSION_JAR
 req DELETE /api/delete-messages;                             check "delete every note" 200 '"deleted":2'
 req GET /api/get-messages;                                   check "inbox empty again" 200 '"total":0'
 req DELETE /api/delete-messages;                             check "delete-all on empty is a no-op" 200 '"deleted":0'
+req POST /api/accept-messages '{"acceptMessages":"nope"}';   check "accept-messages rejects a non-boolean" 400
+req DELETE "/api/delete-message/not-an-objectid";            check "malformed note id is 404, not 500" 404
+dbnode "await col.updateOne({username:process.argv[1]},{\$set:{isVerified:false}});" >/dev/null
+SESSION_JAR=$JAR; JAR=$(mktemp)
+req POST /api/send-message "{\"username\":\"$U\",\"content\":\"$CLEAN\"}"
+                                                             check "unverified inbox refuses notes" 404
+JAR=$SESSION_JAR
+dbnode "await col.updateOne({username:process.argv[1]},{\$set:{isVerified:true}});" >/dev/null
 
 echo "--- not signed in ---"
 JAR=$(mktemp)
 req GET /api/get-messages;             check "inbox needs auth" 401
 req DELETE "/api/delete-message/$MID"; check "delete needs auth" 401
 req DELETE /api/delete-messages;       check "delete-all needs auth" 401
+req POST "/api/report-message/$MID";   check "report needs auth" 401
 
 echo "--- password reset ---"
+dbnode "await col.updateOne({username:process.argv[1]},{\$unset:{resetTokenHash:1,resetTokenExpiry:1}});" >/dev/null
+req POST /api/forgot-password "{\"email\":\"$EMAIL_LOWER\"}"
+                                                              check "reset for the real address (real email)" 200 "on its way"
+HASTOKEN=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u&&u.resetTokenHash?'YES':'NO')")
+if [ "$HASTOKEN" = "YES" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s token written\n' "reset finds an account signed up mixed-case"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s no token written - the lookup missed\n' "reset finds an account signed up mixed-case"
+fi
 req POST /api/forgot-password '{"email":"not-an-email"}';     check "bad email rejected" 400
 req POST /api/forgot-password '{"email":"nobody-here@example.invalid"}'
                                                               check "unknown email: no enumeration" 200 "on its way"

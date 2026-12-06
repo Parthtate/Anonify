@@ -38,7 +38,7 @@ export default function SignUpForm() {
 
   const form = useForm<z.infer<typeof signUpSchema>>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { username: '', email: '', password: '' },
+    defaultValues: { username: '', email: '', password: '', confirmedAdult: false },
   });
 
   useEffect(() => {
@@ -194,6 +194,48 @@ export default function SignUpForm() {
                   />
                 </FormControl>
                 <p className="text-xs text-stone-500">At least 6 characters.</p>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            name="confirmedAdult"
+            control={form.control}
+            render={({ field }) => (
+              <FormItem>
+                <div className="flex items-start gap-3 rounded-lg border border-leaf bg-stone-50 p-3">
+                  <FormControl>
+                    {/* Native checkbox: accessible as-is, and not worth a Radix dependency
+                        for the one checkbox in the app. */}
+                    <input
+                      type="checkbox"
+                      checked={field.value === true}
+                      onChange={(event) => field.onChange(event.target.checked)}
+                      onBlur={field.onBlur}
+                      name={field.name}
+                      ref={field.ref}
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-olive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive focus-visible:ring-offset-2"
+                    />
+                  </FormControl>
+                  <FormLabel className="cursor-pointer text-xs font-normal leading-relaxed text-stone-700">
+                    I&apos;m 18 or older, and I agree to the{' '}
+                    <Link
+                      href="/terms"
+                      className="font-medium text-olive underline underline-offset-2"
+                    >
+                      Terms
+                    </Link>{' '}
+                    and{' '}
+                    <Link
+                      href="/privacy"
+                      className="font-medium text-olive underline underline-offset-2"
+                    >
+                      Privacy Policy
+                    </Link>
+                    .
+                  </FormLabel>
+                </div>
                 <FormMessage />
               </FormItem>
             )}

@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
+import { siteUrl } from '@/lib/baseUrl';
 
-const base = process.env.NEXTAUTH_URL?.replace(/\/$/, '') ?? 'https://anonify.in';
+const base = siteUrl();
 
 export default function robots(): MetadataRoute.Robots {
   return {

@@ -3,18 +3,41 @@ import UserModel from '@/model/User';
 import bcrypt from 'bcryptjs';
 import { sendVerificationEmail } from '@/helpers/sendVerificationEmail';
 import { clientIp, rateLimit, tooManyRequests } from '@/lib/rateLimit';
+import { signUpSchema } from '@/schemas/signUpSchema';
 
 // This endpoint sends mail to any address given to it, so it is capped per address
 // as well as per IP: otherwise it can be used to spam a stranger and burn the
 // provider's daily quota, blocking real sign-ups.
 const PER_IP = { limit: 5, windowMs: 60 * 60 * 1000 };
 const PER_EMAIL = { limit: 3, windowMs: 60 * 60 * 1000 };
+const CODE_TTL_MS = 60 * 60 * 1000;
+
+const newVerifyCode = () => Math.floor(100000 + Math.random() * 900000).toString();
 
 export async function POST(request: Request) {
   await dbConnect();
 
   try {
-    const { username, email, password } = await request.json();
+    // Public endpoint: validate before anything reaches the database. This used to
+    // pass raw JSON straight to Mongoose, so a 500-character username or an empty
+    // password was only rejected by the browser form, and the email was stored with
+    // whatever casing was typed.
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json({ success: false, message: 'Invalid request' }, { status: 400 });
+    }
+
+    const parsed = signUpSchema.safeParse(body);
+    if (!parsed.success) {
+      return Response.json(
+        { success: false, message: parsed.error.issues[0].message },
+        { status: 400 }
+      );
+    }
+    // confirmedAdult is validated by the schema above; its timestamp is the record of it.
+    const { username, email, password } = parsed.data;
 
     const byIp = await rateLimit(`signup:ip:${clientIp(request)}`, PER_IP.limit, PER_IP.windowMs);
     if (!byIp.ok) {
@@ -24,85 +47,82 @@ export async function POST(request: Request) {
       );
     }
 
-    if (typeof email === 'string' && email) {
-      const byEmail = await rateLimit(
-        `signup:email:${email.toLowerCase()}`,
-        PER_EMAIL.limit,
-        PER_EMAIL.windowMs
+    const byEmail = await rateLimit(`signup:email:${email}`, PER_EMAIL.limit, PER_EMAIL.windowMs);
+    if (!byEmail.ok) {
+      return tooManyRequests(
+        'We have already sent several codes to that address. Check your inbox, including spam.',
+        byEmail.retryAfterSeconds
       );
-      if (!byEmail.ok) {
-        return tooManyRequests(
-          'We have already sent several codes to that address. Check your inbox, including spam.',
-          byEmail.retryAfterSeconds
-        );
-      }
     }
 
-    const existingVerifiedUserByUsername = await UserModel.findOne({
-      username,
-      isVerified: true,
-    });
-
-    if (existingVerifiedUserByUsername) {
+    const existingByEmail = await UserModel.findOne({ email });
+    if (existingByEmail?.isVerified) {
       return Response.json(
-        {
-          success: false,
-          message: 'Username is already taken',
-        },
+        { success: false, message: 'User already exists with this email' },
         { status: 400 }
       );
     }
 
-    const existingUserByEmail = await UserModel.findOne({ email });
-    let verifyCode = Math.floor(100000 + Math.random() * 900000).toString();
+    // Checked regardless of verification status. Only looking at verified accounts
+    // let the insert below hit the unique index instead, which surfaced as a generic
+    // 500 — the username was taken either way, so say so plainly.
+    const existingByUsername = await UserModel.findOne({ username }, '_id');
+    if (
+      existingByUsername &&
+      String(existingByUsername._id) !== String(existingByEmail?._id ?? '')
+    ) {
+      return Response.json(
+        { success: false, message: 'Username is already taken' },
+        { status: 400 }
+      );
+    }
 
-    if (existingUserByEmail) {
-      if (existingUserByEmail.isVerified) {
+    const verifyCode = newVerifyCode();
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const verifyCodeExpiry = new Date(Date.now() + CODE_TTL_MS);
+
+    try {
+      if (existingByEmail) {
+        // Same address, never verified: this is a retry, so re-issue the code. The
+        // username moves too, in case they came back to claim a different one.
+        existingByEmail.username = username;
+        existingByEmail.password = hashedPassword;
+        existingByEmail.verifyCode = verifyCode;
+        existingByEmail.verifyCodeExpiry = verifyCodeExpiry;
+        existingByEmail.ageConfirmedAt = new Date();
+        await existingByEmail.save();
+      } else {
+        await UserModel.create({
+          username,
+          email,
+          password: hashedPassword,
+          verifyCode,
+          verifyCodeExpiry,
+          ageConfirmedAt: new Date(),
+          isVerified: false,
+          isAcceptingMessages: true,
+          messages: [],
+        });
+      }
+    } catch (error) {
+      // Two sign-ups racing for the same username or email: the loser hits the
+      // unique index. A retry is the honest answer, not "something went wrong".
+      if ((error as { code?: number }).code === 11000) {
         return Response.json(
           {
             success: false,
-            message: 'User already exists with this email',
+            message: 'That username or email was just taken. Please try again.',
           },
-          { status: 400 }
+          { status: 409 }
         );
-      } else {
-        const hashedPassword = await bcrypt.hash(password, 10);
-        existingUserByEmail.password = hashedPassword;
-        existingUserByEmail.verifyCode = verifyCode;
-        existingUserByEmail.verifyCodeExpiry = new Date(Date.now() + 3600000);
-        await existingUserByEmail.save();
       }
-    } else {
-      const hashedPassword = await bcrypt.hash(password, 10);
-      const expiryDate = new Date();
-      expiryDate.setHours(expiryDate.getHours() + 1);
-
-      const newUser = new UserModel({
-        username,
-        email,
-        password: hashedPassword,
-        verifyCode,
-        verifyCodeExpiry: expiryDate,
-        isVerified: false,
-        isAcceptingMessages: true,
-        messages: [],
-      });
-
-      await newUser.save();
+      throw error;
     }
 
-    // Send verification email
-    const emailResponse = await sendVerificationEmail(
-      email,
-      username,
-      verifyCode
-    );
+    const emailResponse = await sendVerificationEmail(email, username, verifyCode);
     if (!emailResponse.success) {
       return Response.json(
-        {
-          success: false,
-          message: emailResponse.message,
-        },
+        { success: false, message: emailResponse.message },
         { status: 500 }
       );
     }
@@ -117,10 +137,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Error registering user:', error);
     return Response.json(
-      {
-        success: false,
-        message: 'Error registering user',
-      },
+      { success: false, message: 'Error registering user' },
       { status: 500 }
     );
   }

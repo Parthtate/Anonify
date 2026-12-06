@@ -1,5 +1,6 @@
 import { render } from '@react-email/render';
 import VerificationEmail from '../../emails/VerificationEmail';
+import { baseUrl, emailAssetOrigin } from '@/lib/baseUrl';
 import { ApiResponse } from '@/types/ApiResponse';
 
 export async function sendVerificationEmail(
@@ -9,9 +10,9 @@ export async function sendVerificationEmail(
 ): Promise<ApiResponse> {
   // Email clients run no JavaScript, so a one-tap link is the only real alternative
   // to typing the code by hand. Needs an absolute URL.
-  const baseUrl = process.env.NEXTAUTH_URL?.replace(/\/$/, '');
-  const verifyUrl = baseUrl
-    ? `${baseUrl}/verify/${encodeURIComponent(username)}?code=${encodeURIComponent(verifyCode)}`
+  const origin = baseUrl();
+  const verifyUrl = origin
+    ? `${origin}/verify/${encodeURIComponent(username)}?code=${encodeURIComponent(verifyCode)}`
     : undefined;
 
   try {
@@ -25,7 +26,14 @@ export async function sendVerificationEmail(
         sender: { name: 'Anonify', email: process.env.BREVO_SENDER_EMAIL },
         to: [{ email }],
         subject: 'Anonify — Your Verification Code',
-        htmlContent: render(VerificationEmail({ username, otp: verifyCode, verifyUrl })),
+        htmlContent: render(
+          VerificationEmail({
+            username,
+            otp: verifyCode,
+            verifyUrl,
+            baseUrl: emailAssetOrigin(),
+          })
+        ),
       }),
     });
 

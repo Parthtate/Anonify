@@ -5,8 +5,11 @@ import { authOptions } from '@/app/api/auth/[...nextauth]/options';
 import {
   Ban,
   Github,
+  Instagram,
   Link2,
+  MessageCircle,
   PauseCircle,
+  QrCode,
   Send,
   ShieldCheck,
   Trash2,
@@ -17,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
 import { SiteHeader, headerGhostClass, headerPrimaryClass } from '@/components/site-header';
 import { FaqList, FilterDemo } from '@/components/landing-interactive';
+import { siteUrl } from '@/lib/baseUrl';
 
 const REPO = 'https://github.com/Parthtate/Anonify';
 
@@ -72,6 +76,24 @@ const FEATURES = [
   },
 ];
 
+const SHARE_ROUTES = [
+  {
+    icon: MessageCircle,
+    title: 'WhatsApp, in one tap',
+    body: 'A status or a group chat is where most of these links actually get opened. One tap from your dashboard, with the message already written.',
+  },
+  {
+    icon: Instagram,
+    title: 'Instagram, in two',
+    body: 'Download your card, post it, then drop your link on top with Instagram’s link sticker. Two steps, because no website can post to your story for you — whatever other apps imply.',
+  },
+  {
+    icon: QrCode,
+    title: 'A QR code for the real world',
+    body: 'Print it on a card, stick it on a noticeboard, or put it on a slide. Your name is on the code, so people know whose inbox they are opening.',
+  },
+];
+
 const FAQS = [
   {
     q: 'Is it genuinely anonymous?',
@@ -102,7 +124,7 @@ const STRUCTURED_DATA = {
   '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'Anonify',
-  url: process.env.NEXTAUTH_URL,
+  url: siteUrl(),
   applicationCategory: 'SocialNetworkingApplication',
   operatingSystem: 'Any',
   description:
@@ -286,6 +308,34 @@ export default async function Home() {
           </div>
         </section>
 
+        {/* Where the link goes. Honest about the mechanics: only WhatsApp genuinely
+            supports sharing straight from a web page, so Instagram is described as the
+            two-step it really is rather than promised as a button. */}
+        <section aria-labelledby="share" className="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-16">
+          <h2 id="share" className="font-display text-3xl font-bold text-stone-900">
+            Put it where your people already are
+          </h2>
+          <p className="mt-3 max-w-2xl text-stone-600">
+            Your inbox comes with a link and a QR code. Which one you reach for depends on
+            whether the person is next to you or scrolling.
+          </p>
+
+          <ul className="mt-8 grid gap-4 md:grid-cols-3">
+            {SHARE_ROUTES.map((route) => (
+              <li
+                key={route.title}
+                className="rounded-xl border border-leaf bg-white p-5 shadow-sm"
+              >
+                <route.icon className="h-5 w-5 text-olive" aria-hidden="true" />
+                <h3 className="mt-3 font-display text-lg font-bold text-stone-900">
+                  {route.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{route.body}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         {/* Features */}
         <section aria-labelledby="features" className="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-16">
           <h2 id="features" className="font-display text-3xl font-bold text-stone-900">
@@ -452,7 +502,15 @@ export default async function Home() {
 
           <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-moss/50 pt-6 text-xs text-stone-700">
             <p>Be kind. Someone reads these.</p>
-            <p>Built as a final-year engineering project.</p>
+            <nav className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Link href="/terms" className="underline-offset-4 hover:text-stone-900 hover:underline">
+                Terms
+              </Link>
+              <Link href="/privacy" className="underline-offset-4 hover:text-stone-900 hover:underline">
+                Privacy
+              </Link>
+              <span>18+ only</span>
+            </nav>
           </div>
         </div>
       </footer>

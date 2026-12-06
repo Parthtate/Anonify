@@ -35,8 +35,12 @@ export const authOptions: NextAuthOptions = {
           throw new Error('Too many sign-in attempts. Please wait 15 minutes and try again.');
         }
 
+        // The email is matched lowercase because that is how it is stored; the
+        // username is matched verbatim because /u/<username> is case-sensitive.
+        // Signing in by email with a capital letter used to report a wrong password.
+        const trimmed = identifier.trim();
         const user = await UserModel.findOne({
-          $or: [{ email: identifier }, { username: identifier }],
+          $or: [{ email: trimmed.toLowerCase() }, { username: trimmed }],
         });
 
         // Deliberately identical for "no such account" and "wrong password", so the

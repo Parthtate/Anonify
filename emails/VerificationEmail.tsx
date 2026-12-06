@@ -18,6 +18,8 @@ interface VerificationEmailProps {
   otp: string;
   /** Absolute link to the verify page with the code prefilled. */
   verifyUrl?: string;
+  /** Origin the logo is loaded from; omitted locally, where the monogram is drawn. */
+  baseUrl?: string;
 }
 
 // Email clients strip stylesheets, SVG and JS, so everything here is inline, table-safe
@@ -35,7 +37,7 @@ const mono = "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace";
 
 const clay = '#BC6C25';
 
-export default function VerificationEmail({ username, otp, verifyUrl }: VerificationEmailProps) {
+export default function VerificationEmail({ username, otp, verifyUrl, baseUrl }: VerificationEmailProps) {
   return (
     <Html lang="en" dir="ltr">
       <Head>
@@ -53,7 +55,7 @@ export default function VerificationEmail({ username, otp, verifyUrl }: Verifica
       <Preview>{`${otp} is your Anonify code — someone's about to write to you`}</Preview>
       <Body style={{ margin: 0, padding: '32px 16px', backgroundColor: paper, fontFamily: sans }}>
         <Container style={{ width: '100%', maxWidth: '560px', margin: '0 auto' }}>
-          <BrandMark />
+          <BrandMark baseUrl={baseUrl} />
 
           {/* Chunky bottom edge stands in for a shadow, which most clients drop. */}
           <Section style={{ backgroundColor: sage, borderRadius: '26px', padding: '0 0 7px' }}>

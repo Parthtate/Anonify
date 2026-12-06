@@ -25,6 +25,12 @@ https://github.com/user-attachments/assets/f4e9b7c4-548e-46cd-bec1-ebc3a68d2370
 - **Delete one note or all of them** — with confirmation, and senders are never notified
 - **Password reset** — hashed, single-use, one-hour tokens over email
 - **Rate limiting** — per-IP, per-recipient and per-email caps on every public endpoint
+- **Case-insensitive sign-in** — addresses are normalised on write, so a capital letter never locks you out
+- **18+ only** — creating an inbox requires confirming it, and the affirmation is recorded
+- **Report a note** — it leaves your inbox, and its words feed back into the filter so the
+  next one like it is refused before delivery
+- **Prompts that fit the inbox** — pick who writes to you and visitors get starters for that, rotated daily, so nobody faces an empty box
+- **Share it where people are** — copy link, one-tap WhatsApp, the OS share sheet, and a printable QR card with your name on it
 
 ---
 
@@ -84,7 +90,9 @@ npm run dev              # http://localhost:3000
 | `E2E_EMAIL` | Inbox the test suite signs up with. Optional; falls back to `BREVO_SENDER_EMAIL` |
 
 `NEXTAUTH_URL` must be the real origin in production — password-reset and verification
-links are built from it.
+links are built from it. If it is unset, `src/lib/baseUrl.ts` falls back to Vercel's
+`VERCEL_URL` so a preview deploy still sends working links; it never guesses a host for
+an email link, because a dead URL costs the user their single-use token.
 
 Keep `E2E_EMAIL` pointed at a mailbox you can actually read. Once `BREVO_SENDER_EMAIL`
 is a no-reply address on an authenticated domain, the suite signing up as the sender
@@ -97,7 +105,12 @@ npm run dev                 # development server
 npm run build && npm start  # production build and server
 npm run lint                # ESLint
 npm run verify:moderation   # TypeScript model vs scikit-learn parity
-npm run test:e2e            # 42 end-to-end API checks against a running server
+npm run verify:baseurl      # origin resolution: NEXTAUTH_URL, VERCEL_URL, localhost
+npm run verify:share        # wa.me link encoding
+npm run verify:prompts      # every starter prompt is sendable and unblocked
+npm run export:reports      # summarise reported notes; add -- --write for the CSV
+npm run test:e2e            # 69 end-to-end API checks against a running server
+npm run migrate:emails      # report mixed-case stored emails; add -- --apply to fix
 ```
 
 `npm run test:e2e` writes to the database in `.env` and removes the accounts it creates.
@@ -118,15 +131,20 @@ src/
 │   ├── (auth)/               Sign in, sign up, verify, forgot/reset password
 │   ├── u/[username]/         Public page where notes are written
 │   └── api/                  Route handlers
-├── components/               UI, shared header, compose form, message card
+├── components/               UI, shared header, compose form, message card, share card
 ├── lib/
 │   ├── moderate.ts           The classifier: TF-IDF + logistic regression + blocklist
 │   ├── moderation-model.ts   Generated weights — do not edit by hand
 │   ├── rateLimit.ts          Fixed-window limiter backed by MongoDB
+│   ├── baseUrl.ts            The single source of the app's own origin
+│   ├── share.ts              WhatsApp link, OS share sheet, QR card PNG
+│   ├── prompts.ts            Starter prompts per role, and the daily rotation
 │   └── dbConnect.ts          Cached Mongoose connection
-├── model/                    Mongoose schemas
-└── schemas/                  Zod validation shared by forms and API routes
+├── model/                    Mongoose schemas (User, RateLimit, Report)
+├── schemas/                  Zod validation shared by forms and API routes
+└── app/(legal)/              Terms of Use and Privacy Policy
 ml/                           Training, export and verification (see ml/README.md)
+scripts/normalize-emails.mjs  One-off migration for emails stored before normalisation
 tests/e2e.sh                  End-to-end API suite
 emails/                       React Email templates
 ```

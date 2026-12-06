@@ -8,7 +8,12 @@
     "start": "next start",
     "lint": "next lint",
     "verify:moderation": "node --experimental-strip-types ml/verify_port.mjs",
-    "test:e2e": "bash tests/e2e.sh"
+    "test:e2e": "bash tests/e2e.sh",
+    "migrate:emails": "node scripts/normalize-emails.mjs",
+    "verify:baseurl": "node --experimental-strip-types tests/verify-baseurl.mjs",
+    "verify:share": "node --experimental-strip-types tests/verify-share.mjs",
+    "verify:prompts": "node --experimental-strip-types tests/verify-prompts.mjs",
+    "export:reports": "node ml/export_reports.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.3.3",
@@ -32,6 +37,7 @@
     "react": "^18",
     "react-dom": "^18",
     "react-hook-form": "^7.49.2",
+    "react-qr-code": "^2.2.0",
     "tailwind-merge": "^2.2.0",
     "tailwindcss-animate": "^1.0.7",
     "usehooks-ts": "^2.9.1",

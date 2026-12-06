@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import UserModel from '@/model/User';
 import { getServerSession } from 'next-auth/next';
 import dbConnect from '@/lib/dbConnect';
@@ -16,6 +17,15 @@ export async function DELETE(
     return Response.json(
       { success: false, message: 'Not authenticated' },
       { status: 401 }
+    );
+  }
+
+  // An id that is not an ObjectId makes Mongoose throw while casting the $pull,
+  // which came back as a 500. There is no such note, so say that instead.
+  if (!mongoose.Types.ObjectId.isValid(messageId)) {
+    return Response.json(
+      { message: 'Message not found or already deleted', success: false },
+      { status: 404 }
     );
   }
 

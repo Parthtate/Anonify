@@ -10,9 +10,16 @@ const PER_IP = { limit: 10, windowMs: 60 * 60 * 1000 };
 export async function POST(request: Request) {
   await dbConnect();
 
-  const body = await request.json();
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ success: false, message: 'Invalid request' }, { status: 400 });
+  }
+
   const parsed = resetPasswordSchema.safeParse(body);
-  if (!parsed.success || typeof body.token !== 'string' || !body.token) {
+  const token = (body as { token?: unknown } | null)?.token;
+  if (!parsed.success || typeof token !== 'string' || !token) {
     return Response.json(
       { success: false, message: parsed.success ? 'Missing reset token' : parsed.error.issues[0].message },
       { status: 400 }
@@ -26,7 +33,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const resetTokenHash = crypto.createHash('sha256').update(body.token).digest('hex');
+    const resetTokenHash = crypto.createHash('sha256').update(token).digest('hex');
     const user = await UserModel.findOne({
       resetTokenHash,
       resetTokenExpiry: { $gt: new Date() },

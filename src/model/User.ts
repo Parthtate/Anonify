@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { DEFAULT_ROLE, ROLES, type Role } from '@/lib/prompts';
 
 export interface Message extends Document {
   content: string;
@@ -25,7 +26,12 @@ export interface User extends Document {
   verifyCodeExpiry: Date; 
   isVerified: boolean;
   isAcceptingMessages: boolean;
+  /** Decides which starter prompts a visitor is offered. Owner-set, never inferred. */
+  role: Role;
   messages: Message[];
+  /** When the account holder affirmed they are 18 or older. Absent on accounts created
+   *  before the gate existed. */
+  ageConfirmedAt?: Date;
   /** SHA-256 of the password-reset token — the raw token only ever exists in the email. */
   resetTokenHash?: string;
   resetTokenExpiry?: Date;
@@ -43,6 +49,13 @@ const UserSchema: Schema<User> = new mongoose.Schema({
     type: String,
     required: [true, 'Email is required'],
     unique: true,
+    // Stored lowercase without surrounding space, because every lookup normalises
+    // the same way. Without this, an address typed with a capital letter is written
+    // verbatim and then never found again — which silently broke password resets,
+    // sign-in by email, and the duplicate-account check (`unique` is case-sensitive
+    // too, so Me@x.com and me@x.com could both register).
+    lowercase: true,
+    trim: true,
     match: [/.+\@.+\..+/, 'Please use a valid email address'],
   },
   password: {
@@ -65,7 +78,17 @@ const UserSchema: Schema<User> = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  role: {
+    type: String,
+    // Constrained here as well as in the route, so a stray write cannot put a value
+    // in that promptsFor() would silently fall back on.
+    enum: ROLES,
+    default: DEFAULT_ROLE,
+  },
   messages: [MessageSchema],
+  ageConfirmedAt: {
+    type: Date,
+  },
   resetTokenHash: {
     type: String,
     index: true,

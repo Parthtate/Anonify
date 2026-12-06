@@ -1,6 +1,6 @@
+import mongoose from 'mongoose';
 import UserModel from '@/model/User';
 import dbConnect from '@/lib/dbConnect';
-import { Message } from '@/model/User';
 import { isOffensive } from '@/lib/moderate.ts';
 import { clientIp, rateLimit, tooManyRequests } from '@/lib/rateLimit';
 import { messageSchema } from '@/schemas/messageSchema';
@@ -12,7 +12,14 @@ const PER_RECIPIENT = { limit: 40, windowMs: 60 * 60 * 1000 };
 
 export async function POST(request: Request) {
   await dbConnect();
-  const { username, content } = await request.json();
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ message: 'Invalid request', success: false }, { status: 400 });
+  }
+  const { username, content } = (body ?? {}) as { username?: unknown; content?: unknown };
 
   // Public, unauthenticated endpoint — validate before touching the database.
   // A non-string username would reach findOne as a query operator.
@@ -40,7 +47,13 @@ export async function POST(request: Request) {
   }
 
   try {
-    const user = await UserModel.findOne({ username }).exec();
+    // isVerified matches what /u/[username] shows: that page calls an unverified
+    // account non-existent, so this endpoint must not quietly deliver to one.
+    // The projection keeps the whole messages array from being loaded to append one.
+    const user = await UserModel.findOne(
+      { username, isVerified: true },
+      'username isAcceptingMessages'
+    ).exec();
     if (!user) {
       return Response.json(
         { message: 'User not found', success: false },
@@ -78,9 +91,31 @@ export async function POST(request: Request) {
       );
     }
 
-    const newMessage = { content: parsed.data.content, createdAt: new Date() };
-    user.messages.push(newMessage as Message);
-    await user.save();
+    // One atomic $push rather than load-append-save. Two notes arriving at once
+    // used to race on the in-memory array and the second save could overwrite the
+    // first, silently losing a note. The _id is set explicitly because the delete
+    // and pagination paths both key off it.
+    const result = await UserModel.updateOne(
+      { _id: user._id, isAcceptingMessages: true },
+      {
+        $push: {
+          messages: {
+            _id: new mongoose.Types.ObjectId(),
+            content: parsed.data.content,
+            createdAt: new Date(),
+          },
+        },
+      }
+    );
+
+    // Matched nothing: the recipient paused their inbox between the check above
+    // and this write.
+    if (result.matchedCount === 0) {
+      return Response.json(
+        { message: 'User is not accepting messages', success: false },
+        { status: 403 }
+      );
+    }
 
     return Response.json(
       { message: 'Message sent successfully', success: true },

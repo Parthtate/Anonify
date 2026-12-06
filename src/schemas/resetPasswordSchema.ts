@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().email({ message: 'Enter the email you signed up with' }),
+  email: z.string().trim().toLowerCase().email({ message: 'Enter the email you signed up with' }),
 });
 
 export const resetPasswordSchema = z

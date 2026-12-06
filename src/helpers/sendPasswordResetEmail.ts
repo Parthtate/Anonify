@@ -1,5 +1,6 @@
 import { render } from '@react-email/render';
 import PasswordResetEmail from '../../emails/PasswordResetEmail';
+import { baseUrl, emailAssetOrigin } from '@/lib/baseUrl';
 import { ApiResponse } from '@/types/ApiResponse';
 
 export async function sendPasswordResetEmail(
@@ -7,9 +8,11 @@ export async function sendPasswordResetEmail(
   username: string,
   token: string
 ): Promise<ApiResponse> {
-  const baseUrl = process.env.NEXTAUTH_URL?.replace(/\/$/, '');
-  if (!baseUrl) {
-    console.error('NEXTAUTH_URL is not set; cannot build a reset link.');
+  const origin = baseUrl();
+  if (!origin) {
+    // Refusing beats sending a link to the wrong host: the token is single-use and
+    // expires in an hour, so a dead URL costs the user their one attempt.
+    console.error('No origin available (set NEXTAUTH_URL); cannot build a reset link.');
     return { success: false, message: 'Could not send the reset email.' };
   }
 
@@ -27,7 +30,8 @@ export async function sendPasswordResetEmail(
         htmlContent: render(
           PasswordResetEmail({
             username,
-            resetUrl: `${baseUrl}/reset-password/${encodeURIComponent(token)}`,
+            resetUrl: `${origin}/reset-password/${encodeURIComponent(token)}`,
+            baseUrl: emailAssetOrigin(),
           })
         ),
       }),

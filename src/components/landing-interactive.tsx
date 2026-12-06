@@ -70,7 +70,12 @@ const SAMPLES = [
     text: "You probably don't know this, but you made my first week here so much easier.",
   },
   { label: 'Try an insult', text: 'shut up already, you idiot' },
-  { label: 'Try Hinglish', text: 'abe gandu, kaam kar le thoda' },
+  // Deliberately a kind note, not abuse. It shows the filter reads Hinglish without
+  // punishing it — ordinary code-mixed Hindi scores 5% and is delivered.
+  {
+    label: 'Try Hinglish',
+    text: 'Ye anonymous hai isliye bol raha hoon, tere jokes bekar hain par main har baar hasta hoon',
+  },
 ];
 
 type Verdict = { blocked: boolean; reason: 'term' | 'score'; score: number };

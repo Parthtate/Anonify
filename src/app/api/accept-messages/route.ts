@@ -21,7 +21,23 @@ export async function POST(request: Request) {
   }
 
   const userId = user._id;
-  const { acceptMessages } = await request.json();
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ success: false, message: 'Invalid request' }, { status: 400 });
+  }
+  const { acceptMessages } = (body ?? {}) as { acceptMessages?: unknown };
+
+  // Checked rather than cast: Mongoose would turn the string "no" into true, so an
+  // inbox could be switched back on by a request that meant the opposite.
+  if (typeof acceptMessages !== 'boolean') {
+    return Response.json(
+      { success: false, message: 'acceptMessages must be true or false' },
+      { status: 400 }
+    );
+  }
 
   try {
     // Update the user's message acceptance status
@@ -79,7 +95,7 @@ export async function GET() {
 
   try {
     // Retrieve the user from the database using the ID
-    const foundUser = await UserModel.findById(user._id);
+    const foundUser = await UserModel.findById(user._id, 'isAcceptingMessages role');
 
     if (!foundUser) {
       // User not found
@@ -94,6 +110,7 @@ export async function GET() {
       {
         success: true,
         isAcceptingMessages: foundUser.isAcceptingMessages,
+        role: foundUser.role,
       },
       { status: 200 }
     );

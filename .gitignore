@@ -41,3 +41,10 @@ ml/train.csv
 
 # Editor settings are machine-specific
 .vscode/
+
+# graphify knowledge graph: build output, rebuilt with /graphify . --update
+graphify-out/
+
+# Reported notes exported for retraining: real abusive messages sent to real users.
+# Never commit this.
+ml/reported.csv

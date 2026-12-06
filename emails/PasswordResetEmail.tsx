@@ -16,6 +16,8 @@ import { BrandMark } from './BrandMark';
 interface PasswordResetEmailProps {
   username: string;
   resetUrl: string;
+  /** Origin the logo is loaded from; omitted locally, where the monogram is drawn. */
+  baseUrl?: string;
 }
 
 const paper = '#EEF1E4';
@@ -28,7 +30,7 @@ const muted = '#6B6A62';
 const serif = "'Playfair Display', Georgia, 'Times New Roman', serif";
 const sans = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
-export default function PasswordResetEmail({ username, resetUrl }: PasswordResetEmailProps) {
+export default function PasswordResetEmail({ username, resetUrl, baseUrl }: PasswordResetEmailProps) {
   return (
     <Html lang="en" dir="ltr">
       <Head>
@@ -46,7 +48,7 @@ export default function PasswordResetEmail({ username, resetUrl }: PasswordReset
       <Preview>{`Reset the password for @${username} on Anonify`}</Preview>
       <Body style={{ margin: 0, padding: '32px 16px', backgroundColor: paper, fontFamily: sans }}>
         <Container style={{ width: '100%', maxWidth: '560px', margin: '0 auto' }}>
-          <BrandMark />
+          <BrandMark baseUrl={baseUrl} />
 
           <Section style={{ backgroundColor: sage, borderRadius: '26px', padding: '0 0 7px' }}>
             <Section

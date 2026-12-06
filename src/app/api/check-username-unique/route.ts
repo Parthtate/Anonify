@@ -37,12 +37,11 @@ export async function GET(request: Request) {
 
     const { username } = result.data;
 
-    const existingVerifiedUser = await UserModel.findOne({
-      username,
-      isVerified: true,
-    });
+    // Any holder counts, verified or not — sign-up rejects a taken username either
+    // way, and claiming it is free here only to fail there is worse than saying no.
+    const existingUser = await UserModel.findOne({ username }, '_id');
 
-    if (existingVerifiedUser) {
+    if (existingUser) {
       return Response.json(
         {
           success: false,

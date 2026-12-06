@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import axios, { AxiosError } from 'axios';
-import { Check, Copy, ExternalLink, Loader2, RefreshCcw, Trash2 } from 'lucide-react';
+import { Loader2, RefreshCcw, Trash2 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { MessageCard } from '@/components/message-card';
+import { ShareCard } from '@/components/share-card';
+import { DEFAULT_ROLE, ROLES, ROLE_HINTS, ROLE_LABELS, type Role } from '@/lib/prompts';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,6 +43,8 @@ export default function UserDashboard() {
   const [isDeletingAll, setIsDeletingAll] = useState(false);
   const [isAccepting, setIsAccepting] = useState<boolean | null>(null);
   const [isSavingAccept, setIsSavingAccept] = useState(false);
+  const [role, setRole] = useState<Role | null>(null);
+  const [isSavingRole, setIsSavingRole] = useState(false);
   const [profileUrl, setProfileUrl] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -108,6 +112,7 @@ export default function UserDashboard() {
     try {
       const { data } = await axios.get<ApiResponse>('/api/accept-messages');
       setIsAccepting(Boolean(data.isAcceptingMessages));
+      setRole(data.role ?? DEFAULT_ROLE);
     } catch (error) {
       const axiosError = error as AxiosError<ApiResponse>;
       toast({
@@ -141,6 +146,26 @@ export default function UserDashboard() {
       });
     } finally {
       setIsSavingAccept(false);
+    }
+  };
+
+  const handleRoleChange = async (next: Role) => {
+    const previous = role;
+    setRole(next);
+    setIsSavingRole(true);
+    try {
+      await axios.post<ApiResponse>('/api/role', { role: next });
+      toast({ title: `Prompts updated for ${ROLE_LABELS[next].toLowerCase()}` });
+    } catch (error) {
+      setRole(previous);
+      const axiosError = error as AxiosError<ApiResponse>;
+      toast({
+        title: 'Could not update your prompts',
+        description: axiosError.response?.data.message ?? FALLBACK_ERROR,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSavingRole(false);
     }
   };
 
@@ -270,69 +295,58 @@ export default function UserDashboard() {
           className="mt-8 rounded-xl border border-leaf bg-white p-5 shadow-sm md:p-6"
         >
           <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
-            <div className="min-w-0 flex-1">
-              <h2 id="share-heading" className="text-base font-semibold text-stone-900">
-                Your link
-              </h2>
-              <p className="mt-1 text-sm text-stone-600">
-                Anyone with this link can write to you without signing in.
-              </p>
-              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <input
-                  readOnly
-                  value={profileUrl}
-                  aria-label="Your public link"
-                  onFocus={(e) => e.currentTarget.select()}
-                  className="h-10 min-w-0 flex-1 rounded-md border border-leaf bg-stone-50 px-3 font-mono text-sm text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+            <ShareCard
+              username={username ?? ''}
+              profileUrl={profileUrl}
+              copied={copied}
+              onCopy={copyLink}
+            />
+
+            <div className="flex flex-col gap-3 md:w-72 md:shrink-0">
+              <div className="flex items-start gap-3 rounded-lg border border-leaf bg-stone-50 p-4">
+                <Switch
+                  id="accepting"
+                  checked={isAccepting ?? false}
+                  disabled={isAccepting === null || isSavingAccept}
+                  onCheckedChange={handleAcceptChange}
+                  className="mt-0.5 data-[state=checked]:bg-olive"
                 />
-                <div className="flex gap-2">
-                  <Button
-                    onClick={copyLink}
-                    disabled={!profileUrl}
-                    className="min-w-[7.5rem] bg-clay text-white hover:bg-clay-dark"
-                  >
-                    {copied ? (
-                      <Check className="mr-2 h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Copy className="mr-2 h-4 w-4" aria-hidden="true" />
-                    )}
-                    {copied ? 'Copied' : 'Copy link'}
-                  </Button>
-                  <Button
-                    asChild
-                    variant="outline"
-                    className={cn(
-                      'border-leaf bg-white text-stone-700 hover:bg-stone-100 hover:text-stone-900',
-                      !profileUrl && 'pointer-events-none opacity-50'
-                    )}
-                  >
-                    <a href={profileUrl || '#'} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" aria-hidden="true" />
-                      Preview
-                    </a>
-                  </Button>
+                <div className="min-w-0">
+                  <Label htmlFor="accepting" className="text-sm font-semibold text-stone-900">
+                    Accepting new notes
+                  </Label>
+                  <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                    {isAccepting === null
+                      ? 'Checking…'
+                      : isAccepting
+                        ? 'Your link is live.'
+                        : 'Paused. Senders see a “not accepting messages” notice.'}
+                  </p>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-start gap-3 rounded-lg border border-leaf bg-stone-50 p-4 md:w-72 md:shrink-0">
-              <Switch
-                id="accepting"
-                checked={isAccepting ?? false}
-                disabled={isAccepting === null || isSavingAccept}
-                onCheckedChange={handleAcceptChange}
-                className="mt-0.5 data-[state=checked]:bg-olive"
-              />
-              <div className="min-w-0">
-                <Label htmlFor="accepting" className="text-sm font-semibold text-stone-900">
-                  Accepting new notes
+              <div className="rounded-lg border border-leaf bg-stone-50 p-4">
+                <Label htmlFor="role" className="text-sm font-semibold text-stone-900">
+                  Who writes to you?
                 </Label>
                 <p className="mt-1 text-xs leading-relaxed text-stone-600">
-                  {isAccepting === null
-                    ? 'Checking…'
-                    : isAccepting
-                      ? 'Your link is live.'
-                      : 'Paused. Senders see a “not accepting messages” notice.'}
+                  Sets the starter prompts people see on your link, so nobody faces an empty box.
+                </p>
+                <select
+                  id="role"
+                  value={role ?? DEFAULT_ROLE}
+                  disabled={role === null || isSavingRole}
+                  onChange={(event) => handleRoleChange(event.target.value as Role)}
+                  className="mt-3 h-10 w-full rounded-md border border-leaf bg-white px-2 text-sm text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive disabled:opacity-60"
+                >
+                  {ROLES.map((option) => (
+                    <option key={option} value={option}>
+                      {ROLE_LABELS[option]}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-2 text-xs text-stone-500">
+                  {role === null ? 'Checking…' : ROLE_HINTS[role]}
                 </p>
               </div>
             </div>

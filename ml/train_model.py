@@ -24,6 +24,21 @@ data = pd.read_csv(TRAIN_CSV)
 data = data[['comment_text', 'toxic']]  # Keep only the relevant columns
 data = data.dropna()  # Remove rows with missing values
 
+# Reported notes: real abuse this app received that the shipped model let through,
+# in the English/Hindi/Marathi mix the public Jigsaw corpus does not cover. Produced
+# by `node ml/export_reports.mjs --write`, and absent until someone reports something.
+REPORTED_CSV = os.path.join(BASE_DIR, 'reported.csv')
+if os.path.exists(REPORTED_CSV):
+    reported = pd.read_csv(REPORTED_CSV)[['comment_text', 'toxic']].dropna()
+    data = pd.concat([data, reported], ignore_index=True)
+    print(f'Added {len(reported)} reported note(s) from reported.csv')
+    # ponytail: concatenated at weight 1, so a few dozen reports against ~160k Jigsaw
+    # rows will not visibly move the model. Pass sample_weight through
+    # train_test_split and into model.fit to upweight them once there are enough to
+    # matter. See ml/README.md.
+else:
+    print('No reported.csv - training on train.csv alone (see ml/export_reports.mjs)')
+
 X = data['comment_text']
 y = data['toxic']
 

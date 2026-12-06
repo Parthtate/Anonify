@@ -6,6 +6,7 @@ import { SiteHeader, headerOutlineClass } from '@/components/site-header';
 import { Button } from '@/components/ui/button';
 import dbConnect from '@/lib/dbConnect';
 import UserModel from '@/model/User';
+import { promptsFor, rotateDaily } from '@/lib/prompts';
 
 // Reads the recipient on every request so a dead or paused link says so up front,
 // instead of letting someone write a note and fail on send.
@@ -16,7 +17,10 @@ type Params = { params: { username: string } };
 async function findRecipient(raw: string) {
   const username = decodeURIComponent(raw);
   await dbConnect();
-  return UserModel.findOne({ username, isVerified: true }, 'username isAcceptingMessages').lean();
+  return UserModel.findOne(
+    { username, isVerified: true },
+    'username isAcceptingMessages role'
+  ).lean();
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -84,7 +88,10 @@ export default async function SendMessagePage({ params }: Params) {
             </Button>
           </div>
         ) : (
-          <ComposeNote username={recipient.username} />
+          <ComposeNote
+            username={recipient.username}
+            prompts={rotateDaily(promptsFor(recipient.role), recipient.username)}
+          />
         )}
       </div>
     </main>
