@@ -95,7 +95,7 @@ export async function GET() {
 
   try {
     // Retrieve the user from the database using the ID
-    const foundUser = await UserModel.findById(user._id, 'isAcceptingMessages role');
+    const foundUser = await UserModel.findById(user._id, 'isAcceptingMessages role ageConfirmedAt');
 
     if (!foundUser) {
       // User not found
@@ -111,6 +111,8 @@ export async function GET() {
         success: true,
         isAcceptingMessages: foundUser.isAcceptingMessages,
         role: foundUser.role,
+        // Absent on accounts created before the sign-up gate existed.
+        ageConfirmed: Boolean(foundUser.ageConfirmedAt),
       },
       { status: 200 }
     );

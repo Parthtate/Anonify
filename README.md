@@ -109,7 +109,7 @@ npm run verify:baseurl      # origin resolution: NEXTAUTH_URL, VERCEL_URL, local
 npm run verify:share        # wa.me link encoding
 npm run verify:prompts      # every starter prompt is sendable and unblocked
 npm run export:reports      # summarise reported notes; add -- --write for the CSV
-npm run test:e2e            # 69 end-to-end API checks against a running server
+npm run test:e2e            # 75 end-to-end API checks against a running server
 npm run migrate:emails      # report mixed-case stored emails; add -- --apply to fix
 ```
 

@@ -6,6 +6,7 @@ export interface ApiResponse {
   message: string;
   isAcceptingMessages?: boolean;
   role?: Role;
+  ageConfirmed?: boolean;
   messages?: Array<Message>;
   total?: number;
   hasMore?: boolean;

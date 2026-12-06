@@ -58,6 +58,12 @@ claiming otherwise is the misrepresentation the FTC fined NGL for. Reported text
 only in-domain training data this project has — see `ml/README.md`, and note it is
 gitignored because it is real abuse sent to real users.
 
+**Never backfill the 18+ affirmation.** `ageConfirmedAt` is evidence that a person
+was actually asked. Accounts predating the sign-up gate are asked once at the
+dashboard (`/api/confirm-age`, which only sets the field when it is absent, so a
+real date is never overwritten). A migration that stamped them in bulk would
+invent a consent nobody gave, which is the kind of record regulators act on.
+
 **Writes to the `messages` array must be atomic.** Use `$push`, never
 load-append-`save()`: two notes arriving at once raced on the in-memory array and
 one was lost.
@@ -72,7 +78,7 @@ npm run verify:moderation   # TypeScript model vs scikit-learn parity (307 fixtu
 npm run verify:prompts      # every starter prompt is sendable and unblocked
 npm run verify:share        # wa.me link encoding
 npm run verify:baseurl      # origin resolution
-npm run test:e2e            # 69 end-to-end API checks against a running server
+npm run test:e2e            # 75 end-to-end API checks against a running server
 npm run migrate:emails      # report mixed-case emails; add -- --apply to write
 ```
 

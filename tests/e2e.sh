@@ -121,6 +121,20 @@ signin "$EMAIL_MIXED" "$P";            check "sign-in by email ignores casing" 2
 echo "--- inbox and settings ---"
 req GET /api/get-messages;             check "empty inbox returns []" 200 "\"messages\":[]"
 req GET /api/accept-messages;          check "accepting is on by default" 200 "\"isAcceptingMessages\":true"
+                                       check "new accounts read as age-confirmed" 200 "\"ageConfirmed\":true"
+# An account predating the gate: strip the stamp and confirm the app asks, then records.
+dbnode "await col.updateOne({username:process.argv[1]},{\$unset:{ageConfirmedAt:1}});" >/dev/null
+req GET /api/accept-messages;          check "legacy account reads as unconfirmed" 200 "\"ageConfirmed\":false"
+req POST /api/confirm-age;             check "age can be confirmed" 200 "recorded"
+req GET /api/accept-messages;          check "confirmation persists" 200 "\"ageConfirmed\":true"
+STAMP1=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u.ageConfirmedAt?String(u.ageConfirmedAt.getTime()):'NONE')")
+req POST /api/confirm-age >/dev/null
+STAMP2=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u.ageConfirmedAt?String(u.ageConfirmedAt.getTime()):'NONE')")
+if [ "$STAMP1" = "$STAMP2" ] && [ "$STAMP1" != "NONE" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s original date kept\n' "re-confirming does not rewrite the date"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s %s then %s\n' "re-confirming does not rewrite the date" "$STAMP1" "$STAMP2"
+fi
                                        check "settings carry the prompt role" 200 "\"role\":\"student\""
 req POST /api/role '{"role":"teacher"}';              check "role can be changed" 200 "teacher"
 req POST /api/role '{"role":"wizard"}';               check "unknown role refused" 400 "Unknown role"
@@ -213,6 +227,7 @@ JAR=$(mktemp)
 req GET /api/get-messages;             check "inbox needs auth" 401
 req DELETE "/api/delete-message/$MID"; check "delete needs auth" 401
 req DELETE /api/delete-messages;       check "delete-all needs auth" 401
+req POST /api/confirm-age;             check "age confirmation needs auth" 401
 req POST "/api/report-message/$MID";   check "report needs auth" 401
 
 echo "--- password reset ---"

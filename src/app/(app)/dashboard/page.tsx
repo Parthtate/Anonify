@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import axios, { AxiosError } from 'axios';
-import { Loader2, RefreshCcw, Trash2 } from 'lucide-react';
+import { Loader2, RefreshCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { MessageCard } from '@/components/message-card';
 import { ShareCard } from '@/components/share-card';
@@ -44,6 +45,10 @@ export default function UserDashboard() {
   const [isAccepting, setIsAccepting] = useState<boolean | null>(null);
   const [isSavingAccept, setIsSavingAccept] = useState(false);
   const [role, setRole] = useState<Role | null>(null);
+  // null while the settings request is in flight; false only for accounts that
+  // predate the sign-up gate.
+  const [ageConfirmed, setAgeConfirmed] = useState<boolean | null>(null);
+  const [isConfirmingAge, setIsConfirmingAge] = useState(false);
   const [isSavingRole, setIsSavingRole] = useState(false);
   const [profileUrl, setProfileUrl] = useState('');
   const [copied, setCopied] = useState(false);
@@ -113,6 +118,7 @@ export default function UserDashboard() {
       const { data } = await axios.get<ApiResponse>('/api/accept-messages');
       setIsAccepting(Boolean(data.isAcceptingMessages));
       setRole(data.role ?? DEFAULT_ROLE);
+      setAgeConfirmed(data.ageConfirmed ?? true);
     } catch (error) {
       const axiosError = error as AxiosError<ApiResponse>;
       toast({
@@ -146,6 +152,23 @@ export default function UserDashboard() {
       });
     } finally {
       setIsSavingAccept(false);
+    }
+  };
+
+  const confirmAge = async () => {
+    setIsConfirmingAge(true);
+    try {
+      await axios.post<ApiResponse>('/api/confirm-age');
+      setAgeConfirmed(true);
+    } catch (error) {
+      const axiosError = error as AxiosError<ApiResponse>;
+      toast({
+        title: 'Could not save that',
+        description: axiosError.response?.data.message ?? FALLBACK_ERROR,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsConfirmingAge(false);
     }
   };
 
@@ -223,6 +246,61 @@ export default function UserDashboard() {
       ? 'No notes yet'
       : `${total} ${total === 1 ? 'note' : 'notes'} · newest first`;
   const nextBatch = Math.min(BATCH_SIZE, Math.max(0, total - messages.length));
+
+  // Accounts created before the sign-up gate existed were never asked, so they are
+  // asked here. Writing the timestamp for them in a migration would have invented a
+  // confirmation nobody gave.
+  if (ageConfirmed === false) {
+    return (
+      <main className="flex-1">
+        <div className="mx-auto w-full max-w-lg px-4 py-16 md:px-6">
+          <div className="rounded-xl border border-leaf bg-white p-6 shadow-sm md:p-8">
+            <ShieldCheck className="h-7 w-7 text-olive" aria-hidden="true" />
+            <h1 className="mt-4 font-display text-2xl font-bold text-stone-900">
+              One quick confirmation
+            </h1>
+            <p className="mt-3 text-sm leading-relaxed text-stone-600">
+              Anonify is now for people aged 18 and over, and we have published Terms and a
+              Privacy Policy. Your inbox was created before either existed, so we need to ask
+              once before you carry on.
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-stone-600">
+              Please read the{' '}
+              <Link href="/terms" className="font-medium text-olive underline underline-offset-2">
+                Terms
+              </Link>{' '}
+              and the{' '}
+              <Link
+                href="/privacy"
+                className="font-medium text-olive underline underline-offset-2"
+              >
+                Privacy Policy
+              </Link>
+              . Your notes and your link are untouched in the meantime.
+            </p>
+            <Button
+              onClick={confirmAge}
+              disabled={isConfirmingAge}
+              className="mt-6 w-full bg-clay text-white hover:bg-clay-dark"
+            >
+              {isConfirmingAge ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  Saving…
+                </>
+              ) : (
+                'I am 18 or older, and I agree'
+              )}
+            </Button>
+            <p className="mt-3 text-xs text-stone-500">
+              Under 18? Please sign out and write to hello@anonify.in, and the account will be
+              removed.
+            </p>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="flex-1">
