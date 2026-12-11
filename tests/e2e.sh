@@ -99,7 +99,45 @@ req POST /api/sign-up "{\"username\":\"$U\",\"email\":\"tmp_other@example.invali
 OTP=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u?u.verifyCode:'NOUSER')")
 echo "      code from DB: $OTP"
 req POST /api/verify-code "{\"username\":\"$U\",\"code\":\"000000\"}"; check "wrong code rejected" 400 "Incorrect"
-req POST /api/verify-code "{\"username\":\"$U\",\"code\":\"$OTP\"}";   check "correct code verifies" 200 "verified"
+# Resend, and the expiry it exists to rescue. Expiring the code by hand is the only
+# way to reach that branch without waiting an hour.
+dbnode "await col.updateOne({username:process.argv[1]},{\$set:{verifyCodeExpiry:new Date(Date.now()-1000)}});" >/dev/null
+req POST /api/verify-code "{\"username\":\"$U\",\"code\":\"$OTP\"}"
+                                                                check "an expired code is refused" 400 "expired"
+req POST /api/resend-code '{}';                                 check "resend needs a username" 400
+req POST /api/resend-code '{"username":{"$ne":null}}';           check "resend rejects an operator" 400
+req POST /api/resend-code '{"username":"no_such_user_zz"}';       check "resend does not leak existence" 200 "on its way"
+req POST /api/resend-code "{\"username\":\"$U\"}"
+                                                                check "resend issues a new code (real email)" 200 "on its way"
+OTP2=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u?u.verifyCode:'NOUSER')")
+if [ -n "$OTP2" ] && [ "$OTP2" != "$OTP" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s code changed and unexpired\n' "resend replaces the expired code"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s old=%s new=%s\n' "resend replaces the expired code" "$OTP" "$OTP2"
+fi
+req POST /api/verify-code "{\"username\":\"$U\",\"code\":\"$OTP2\"}"
+                                                                check "the resent code verifies" 200 "verified"
+# The spent code is erased, not kept: the Privacy Policy publishes its lifetime, and
+# a verified account has no use for it.
+ERASED=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u.verifyCode===undefined&&u.verifyCodeExpiry===undefined?'ERASED':'KEPT')")
+if [ "$ERASED" = "ERASED" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s code and expiry unset\n' "verifying erases the spent code"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s %s\n' "verifying erases the spent code" "$ERASED"
+fi
+# Clicking the link in the email twice read as a wrong code, then after an hour as an
+# expired one, while resend-code answers only unverified accounts: a dead end.
+req POST /api/verify-code "{\"username\":\"$U\",\"code\":\"$OTP2\"}"
+                                                                check "verifying twice is idempotent" 200 "verified"
+# A verified account must not be able to pull a fresh code into a real inbox.
+req POST /api/resend-code "{\"username\":\"$U\"}"
+                                                                check "resend is a no-op once verified" 200 "on its way"
+SAME=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u.verifyCode===undefined?'NONE':'REISSUED')")
+if [ "$SAME" = "NONE" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s still no code on the account\n' "resend does nothing for a verified account"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s code was reissued (%s)\n' "resend does nothing for a verified account" "$SAME"
+fi
 
 echo "--- sign-in ---"
 req GET /api/auth/csrf
@@ -293,11 +331,9 @@ req POST /api/delete-account '{}';                           check "password is 
 req POST /api/delete-account '{"password":"wrongpassword"}'; check "wrong password refuses" 400 "not right"
 STILL=$(dbnode "console.log(await col.findOne({username:process.argv[1]})?'ALIVE':'GONE')")
 if [ "$STILL" = "ALIVE" ]; then
-  PASS=$((PASS+1)); printf 'PASS  %-48s account untouched
-' "a failed attempt deletes nothing"
+  PASS=$((PASS+1)); printf 'PASS  %-48s account untouched\n' "a failed attempt deletes nothing"
 else
-  FAIL=$((FAIL+1)); printf 'FAIL  %-48s account went anyway
-' "a failed attempt deletes nothing"
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s account went anyway\n' "a failed attempt deletes nothing"
 fi
 # Keep a live cookie: the delete response expires it, so without this copy the
 # stale-session paths below cannot be reached by the suite at all.
@@ -305,17 +341,18 @@ cp "$JAR" "$JAR.stale"
 req POST /api/delete-account "{\"password\":\"$NEWP\"}";             check "correct password deletes" 200 "gone"
 AFTER=$(dbnode "console.log(await col.findOne({username:process.argv[1]})?'ALIVE':'GONE')")
 if [ "$AFTER" = "GONE" ]; then
-  PASS=$((PASS+1)); printf 'PASS  %-48s user document removed
-' "account is gone from the database"
+  PASS=$((PASS+1)); printf 'PASS  %-48s user document removed\n' "account is gone from the database"
 else
-  FAIL=$((FAIL+1)); printf 'FAIL  %-48s user document still present
-' "account is gone from the database"
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s user document still present\n' "account is gone from the database"
 fi
 LEFT=$(dbnode "$COUNT_MINE")
+# Print the survivors, not just a count: "before=13 after=1" does not say which
+# key was missed, and naming it is the whole point of this check.
+LEFT_IDS=$(dbnode "const ids=(await rl.find({},{projection:{_id:1}}).toArray()).map(x=>String(x._id));console.log(ids.filter(i=>i.includes(process.argv[1])||i.includes('$EMAIL_LOWER')).join(' ')||'-')")
 if [ "$BEFORE" != "0" ] && [ "$LEFT" = "0" ]; then
   PASS=$((PASS+1)); printf 'PASS  %-48s %s bucket(s) purged\n' "rate-limit buckets keyed to the user go too" "$BEFORE"
 else
-  FAIL=$((FAIL+1)); printf 'FAIL  %-48s before=%s after=%s\n' "rate-limit buckets keyed to the user go too" "$BEFORE" "$LEFT"
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s before=%s after=%s left=%s\n' "rate-limit buckets keyed to the user go too" "$BEFORE" "$LEFT" "$LEFT_IDS"
 fi
 # The route expires the session cookie, so the session dies with the account even
 # if the browser never signs out. Without this the JWT stays valid, middleware keeps
@@ -336,11 +373,9 @@ req GET /api/get-messages;                                   check "a stale sess
 req POST /api/delete-account "{\"password\":\"$NEWP\"}"
                                                              check "a stale session deleting again is 404" 404
 if grep -q "next-auth.session-token" "$JAR"; then
-  FAIL=$((FAIL+1)); printf 'FAIL  %-48s stale cookie survived
-' "the 404 path kills the session too"
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s stale cookie survived\n' "the 404 path kills the session too"
 else
-  PASS=$((PASS+1)); printf 'PASS  %-48s stale cookie cleared
-' "the 404 path kills the session too"
+  PASS=$((PASS+1)); printf 'PASS  %-48s stale cookie cleared\n' "the 404 path kills the session too"
 fi
 rm -f "$JAR"; JAR=$SESSION_JAR
 SESSION_JAR=$JAR; JAR=$(mktemp)

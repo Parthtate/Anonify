@@ -51,9 +51,21 @@ export async function POST(request: Request) {
       );
     }
 
+    // Idempotent: the code is cleared once it is spent, so a refresh or a second
+    // click on the email link would otherwise read as a wrong -- then, after an
+    // hour, an expired -- code, and resend-code only answers unverified accounts.
+    // That combination was a dead end with no way out of it.
+    if (user.isVerified) {
+      return Response.json(
+        { success: true, message: 'Account verified successfully' },
+        { status: 200 }
+      );
+    }
+
     // Check if the code is correct and not expired
     const isCodeValid = user.verifyCode === code;
-    const isCodeNotExpired = new Date(user.verifyCodeExpiry) > new Date();
+    const isCodeNotExpired =
+      !!user.verifyCodeExpiry && new Date(user.verifyCodeExpiry) > new Date();
 
     // Spent only on a real wrong guess against a real account, which is the thing
     // the cap exists to slow down.
@@ -62,9 +74,12 @@ export async function POST(request: Request) {
     }
 
     if (isCodeValid && isCodeNotExpired) {
-      // Update the user's verification status
-      user.isVerified = true;
-      await user.save();
+      // Unset, not kept: the Privacy Policy lists this code's lifetime as one hour,
+      // and save() on the loaded document would also write back every other field.
+      await UserModel.updateOne(
+        { _id: user._id },
+        { $set: { isVerified: true }, $unset: { verifyCode: 1, verifyCodeExpiry: 1 } }
+      );
 
       return Response.json(
         { success: true, message: 'Account verified successfully' },
@@ -76,7 +91,7 @@ export async function POST(request: Request) {
         {
           success: false,
           message:
-            'Verification code has expired. Please sign up again to get a new code.',
+            'That code has expired. Use “Send me a new code” below to get a fresh one.',
         },
         { status: 400 }
       );

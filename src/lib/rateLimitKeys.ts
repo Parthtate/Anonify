@@ -15,9 +15,9 @@ export function bucketPattern(keys: string[]): string {
 
 /**
  * Every rate-limit key that identifies one account, with the route that writes it.
- * Deliberately excludes the ip-keyed buckets (`signup:ip`, `forgot:ip`, `reset:ip`,
- * `send:ip`): an address is shared, so clearing it would lift the flood limit for
- * whoever else is behind it.
+ * Deliberately excludes every ip-keyed bucket — any key with an `:ip:` segment — so
+ * the list does not have to be revised each time one is added: an address is shared,
+ * and clearing it would lift the flood limit for whoever else is behind it.
  *
  * Casing matters and differs by caller — sign-in lowercases the identifier before
  * keying, while verify-code and send-message use the username verbatim.
@@ -34,6 +34,7 @@ export function accountRateLimitKeys(account: {
     `signup:email:${email}`, // sign-up/route.ts
     `forgot:email:${email}`, // forgot-password/route.ts
     `verify:${username}`, // verify-code/route.ts, verbatim
+    `resend:user:${username}`, // resend-code/route.ts, verbatim
     `send:to:${username}`, // send-message/route.ts, verbatim
     `report:${userId}`, // report-message/route.ts
     `deleteaccount:${userId}`, // delete-account/route.ts

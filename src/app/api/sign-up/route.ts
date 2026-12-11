@@ -4,15 +4,13 @@ import bcrypt from 'bcryptjs';
 import { sendVerificationEmail } from '@/helpers/sendVerificationEmail';
 import { clientIp, rateLimit, tooManyRequests } from '@/lib/rateLimit';
 import { signUpSchema } from '@/schemas/signUpSchema';
+import { codeExpiry, newVerifyCode } from '@/lib/verification';
 
 // This endpoint sends mail to any address given to it, so it is capped per address
 // as well as per IP: otherwise it can be used to spam a stranger and burn the
 // provider's daily quota, blocking real sign-ups.
 const PER_IP = { limit: 5, windowMs: 60 * 60 * 1000 };
 const PER_EMAIL = { limit: 3, windowMs: 60 * 60 * 1000 };
-const CODE_TTL_MS = 60 * 60 * 1000;
-
-const newVerifyCode = () => Math.floor(100000 + Math.random() * 900000).toString();
 
 export async function POST(request: Request) {
   await dbConnect();
@@ -79,7 +77,7 @@ export async function POST(request: Request) {
 
     const verifyCode = newVerifyCode();
     const hashedPassword = await bcrypt.hash(password, 10);
-    const verifyCodeExpiry = new Date(Date.now() + CODE_TTL_MS);
+    const verifyCodeExpiry = codeExpiry();
 
     try {
       if (existingByEmail) {

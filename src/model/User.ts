@@ -22,8 +22,9 @@ export interface User extends Document {
   username: string;
   email: string;
   password: string;
-  verifyCode: string;
-  verifyCodeExpiry: Date; 
+  /** Cleared the moment it is spent, so it is absent on every verified account. */
+  verifyCode?: string;
+  verifyCodeExpiry?: Date;
   isVerified: boolean;
   isAcceptingMessages: boolean;
   /** Decides which starter prompts a visitor is offered. Owner-set, never inferred. */
@@ -62,13 +63,13 @@ const UserSchema: Schema<User> = new mongoose.Schema({
     type: String,
     required: [true, 'Password is required'],
   },
+  // Not required: verification unsets both, and a later user.save() (password
+  // reset does one) would fail validation on an account that has verified.
   verifyCode: {
     type: String,
-    required: [true, 'Verify Code is required'],
   },
   verifyCodeExpiry: {
     type: Date,
-    required: [true, 'Verify Code Expiry is required'],
   },
   isVerified: {
     type: Boolean,

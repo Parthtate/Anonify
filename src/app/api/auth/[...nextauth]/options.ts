@@ -54,10 +54,11 @@ export const authOptions: NextAuthOptions = {
         const genericFailure = 'That username or password is not right.';
         if (!user) throw new Error(genericFailure);
         if (!user.isVerified) {
-          // Names the recovery: there is no resend endpoint, and signing up again
-          // with the same address re-issues the code without touching the account.
+          // Names the recovery without naming the account: the verify page can
+          // issue a fresh code, but its URL carries the username, and the
+          // identifier typed here may have been the email address.
           throw new Error(
-            'Please verify your email first. Sign up again with the same address to get a new code.'
+            'Please verify your email first. Open the link in your sign-up email — you can send yourself a new code from there.'
           );
         }
         if (!(await bcrypt.compare(password, user.password))) {

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import axios, { AxiosError } from 'axios';
 import { useForm } from 'react-hook-form';
@@ -27,6 +26,8 @@ export default function VerifyAccount() {
   const params = useParams<{ username: string }>();
   const { toast } = useToast();
   const [formError, setFormError] = useState<string | null>(null);
+  const [resendNote, setResendNote] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
 
   const form = useForm<z.infer<typeof verifySchema>>({
     resolver: zodResolver(verifySchema),
@@ -40,6 +41,26 @@ export default function VerifyAccount() {
     const code = new URLSearchParams(window.location.search).get('code');
     if (code && /^\d{6}$/.test(code)) form.setValue('code', code, { shouldValidate: true });
   }, [form]);
+
+  const resendCode = async () => {
+    setFormError(null);
+    setResendNote(null);
+    setIsResending(true);
+    try {
+      const { data } = await axios.post<ApiResponse>('/api/resend-code', {
+        username: params.username,
+      });
+      setResendNote(data.message);
+      form.reset({ code: '' });
+    } catch (error) {
+      const axiosError = error as AxiosError<ApiResponse>;
+      setFormError(
+        axiosError.response?.data.message ?? 'Could not send a new code. Please try again.'
+      );
+    } finally {
+      setIsResending(false);
+    }
+  };
 
   const onSubmit = async (data: z.infer<typeof verifySchema>) => {
     setFormError(null);
@@ -118,13 +139,34 @@ export default function VerifyAccount() {
         </form>
       </Form>
 
-      <p className="mt-6 text-center text-sm text-stone-600">
-        Didn&apos;t get it? Check your spam folder, or{' '}
-        <Link href="/sign-up" className="font-medium text-olive underline-offset-4 hover:underline">
-          sign up again
-        </Link>{' '}
-        to receive a new code.
-      </p>
+      {resendNote && (
+        <p
+          role="status"
+          className="mt-4 rounded-lg border border-leaf bg-stone-50 p-3 text-center text-sm text-stone-700"
+        >
+          {resendNote}
+        </p>
+      )}
+
+      <div className="mt-6 text-center text-sm text-stone-600">
+        <p>Didn&apos;t get it, or has it expired? Check your spam folder first.</p>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={resendCode}
+          disabled={isResending}
+          className="mt-1 text-olive hover:bg-stone-100 hover:text-olive"
+        >
+          {isResending ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              Sending…
+            </>
+          ) : (
+            'Send me a new code'
+          )}
+        </Button>
+      </div>
     </>
   );
 }
