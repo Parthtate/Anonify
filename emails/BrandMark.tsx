@@ -5,37 +5,23 @@ const serif = "'Playfair Display', Georgia, 'Times New Roman', serif";
 
 /**
  * The same mark the site header shows: public/logo.png, in its original black, on
- * the olive tile. Mail clients cannot run CSS filters, so the artwork is used as-is
- * — which is also how SiteHeader renders it.
+ * the email's own paper background. No tile behind it — the artwork stands alone.
  *
  * baseUrl always points at a public origin (see emailAssetOrigin), never localhost,
- * because an image an inbox cannot reach is a broken image. The tile is drawn behind
- * the logo so a blocked image degrades to a plain olive tile with the alt text rather
- * than a broken-image icon. Old Outlook ignores border-radius and renders a square
- * tile, which still reads as the mark.
+ * because an image an inbox cannot reach is a broken image. Drawn at 44px from a
+ * 32px source, which is the only artwork that exists for the mark; much larger and
+ * it goes soft.
  */
 export function BrandMark({ baseUrl }: { baseUrl: string }) {
   return (
     <Section style={{ textAlign: 'center' }}>
-      <div
-        style={{
-          width: '56px',
-          height: '56px',
-          margin: '0 auto',
-          backgroundColor: olive,
-          borderRadius: '15px',
-          textAlign: 'center',
-          lineHeight: '56px',
-        }}
-      >
-        <Img
-          src={`${baseUrl}/logo.png`}
-          width="32"
-          height="32"
-          alt="Anonify"
-          style={{ display: 'inline-block', verticalAlign: 'middle', border: 0 }}
-        />
-      </div>
+      <Img
+        src={`${baseUrl}/logo.png`}
+        width="44"
+        height="44"
+        alt="Anonify"
+        style={{ display: 'block', margin: '0 auto', border: 0 }}
+      />
       <Text
         style={{
           margin: '10px 0 24px',

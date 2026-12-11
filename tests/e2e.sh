@@ -135,7 +135,7 @@ if [ "$STAMP1" = "$STAMP2" ] && [ "$STAMP1" != "NONE" ]; then
 else
   FAIL=$((FAIL+1)); printf 'FAIL  %-48s %s then %s\n' "re-confirming does not rewrite the date" "$STAMP1" "$STAMP2"
 fi
-                                       check "settings carry the prompt role" 200 "\"role\":\"student\""
+req GET /api/accept-messages;          check "settings carry the prompt role" 200 "\"role\":\"student\""
 req POST /api/role '{"role":"teacher"}';              check "role can be changed" 200 "teacher"
 req POST /api/role '{"role":"wizard"}';               check "unknown role refused" 400 "Unknown role"
 req POST /api/role '{"role":123}';                    check "non-string role refused" 400
@@ -185,7 +185,7 @@ dbnode "await rep.deleteMany({content:/E2E REPORT PROBE/});" >/dev/null
 SESSION_JAR=$JAR; JAR=$(mktemp)
 req POST /api/send-message "{\"username\":\"$U\",\"content\":\"E2E REPORT PROBE - this note is about to be reported.\"}" >/dev/null
 JAR=$SESSION_JAR
-RID=$(dbnode "const u=await col.findOne({username:process.argv[1]});const m=(u.messages||[]).find(x=>/E2E REPORT PROBE/.test(x.content));console.log(m?String(m._id):'NONE')")
+RID=$(dbnode "const u=await col.findOne({username:process.argv[1]});const note=(u.messages||[]).find(x=>/E2E REPORT PROBE/.test(x.content));console.log(note?String(note._id):'NONE')")
 echo "      probe note id: $RID"
 req POST "/api/report-message/not-an-objectid";              check "malformed id on report is 404" 404
 req POST "/api/report-message/$RID";                         check "report a note" 200 "reported"
@@ -344,6 +344,9 @@ else
 fi
 rm -f "$JAR"; JAR=$SESSION_JAR
 SESSION_JAR=$JAR; JAR=$(mktemp)
+# The rate-limit section above spent this IP's send budget on purpose, so clear it
+# or this probe gets a 429 and can never see the 404 it is testing for.
+dbnode "await rl.deleteMany({_id:/^send:ip:/});" >/dev/null
 req POST /api/send-message "{\"username\":\"$U\",\"content\":\"$CLEAN\"}"
                                                              check "the public link is dead" 404
 JAR=$SESSION_JAR
