@@ -9,14 +9,32 @@ export async function POST(request: Request) {
   // Connect to the database
   await dbConnect();
 
+  let body: unknown;
   try {
-    const { username, code } = await request.json();
-    const decodedUsername = decodeURIComponent(username);
+    body = await request.json();
+  } catch {
+    return Response.json({ success: false, message: 'Invalid request' }, { status: 400 });
+  }
 
+  try {
+    const { username, code } = (body ?? {}) as { username?: unknown; code?: unknown };
+    // Next already decoded the route parameter, so decoding again here turned a
+    // literal % in a username into a URIError and a 500.
+    if (typeof username !== 'string' || !username) {
+      return Response.json(
+        { success: false, message: 'Missing username' },
+        { status: 400 }
+      );
+    }
+
+    // Checked without spending the budget. Consuming here meant ten posts with a
+    // guessed username — they are public — could burn a stranger's ten attempts
+    // before their one-hour code had any chance of being used.
     const attempts = await rateLimit(
-      `verify:${decodedUsername}`,
+      `verify:${username}`,
       PER_USERNAME.limit,
-      PER_USERNAME.windowMs
+      PER_USERNAME.windowMs,
+      { consume: false }
     );
     if (!attempts.ok) {
       return tooManyRequests(
@@ -24,7 +42,7 @@ export async function POST(request: Request) {
         attempts.retryAfterSeconds
       );
     }
-    const user = await UserModel.findOne({ username: decodedUsername });
+    const user = await UserModel.findOne({ username });
 
     if (!user) {
       return Response.json(
@@ -36,6 +54,12 @@ export async function POST(request: Request) {
     // Check if the code is correct and not expired
     const isCodeValid = user.verifyCode === code;
     const isCodeNotExpired = new Date(user.verifyCodeExpiry) > new Date();
+
+    // Spent only on a real wrong guess against a real account, which is the thing
+    // the cap exists to slow down.
+    if (!isCodeValid) {
+      await rateLimit(`verify:${username}`, PER_USERNAME.limit, PER_USERNAME.windowMs);
+    }
 
     if (isCodeValid && isCodeNotExpired) {
       // Update the user's verification status

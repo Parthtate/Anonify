@@ -25,6 +25,23 @@ const expireCookie = (name: string) =>
   (name.startsWith('__Secure-') ? '; Secure' : '');
 
 /**
+ * Every exit where the account is known to be gone, including the 404s.
+ *
+ * A 404 here means the account was already deleted — a retry after a lost
+ * response, or a second tab — and in exactly those cases the browser is still
+ * holding a live JWT. Returning without expiring it leaves the state this whole
+ * route exists to prevent: no account, a valid session, and middleware bouncing
+ * /sign-in back to a dashboard that cannot load.
+ */
+function deleted(body: Record<string, unknown>, status: number) {
+  const response = Response.json(body, { status });
+  for (const name of SESSION_COOKIES) {
+    response.headers.append('Set-Cookie', expireCookie(name));
+  }
+  return response;
+}
+
+/**
  * Deletes the account and everything attributable to it.
  *
  * Deliberately not deleted:
@@ -78,10 +95,7 @@ export async function POST(request: Request) {
     // A session can outlive its account — the JWT stays valid in the browser until
     // it expires. Treat that as already done rather than an error.
     if (!user) {
-      return Response.json(
-        { success: false, message: 'This account no longer exists' },
-        { status: 404 }
-      );
+      return deleted({ success: false, message: 'This account no longer exists' }, 404);
     }
 
     if (!(await bcrypt.compare(password, user.password))) {
@@ -97,10 +111,7 @@ export async function POST(request: Request) {
     // it. deletedCount guards the case where two requests race.
     const result = await UserModel.deleteOne({ _id: user._id });
     if (result.deletedCount === 0) {
-      return Response.json(
-        { success: false, message: 'This account no longer exists' },
-        { status: 404 }
-      );
+      return deleted({ success: false, message: 'This account no longer exists' }, 404);
     }
 
     // Best effort, and after the fact: the account is already gone, which is what
@@ -112,20 +123,10 @@ export async function POST(request: Request) {
 
     console.log(`Account deleted. ${purged} rate-limit bucket(s) purged.`);
 
-    const response = Response.json(
+    return deleted(
       { success: true, message: 'Your account and every note in it are gone.' },
-      { status: 200 }
+      200
     );
-
-    // The session is a stateless JWT, so it stays valid in the browser after the
-    // account behind it is gone. Left alone, the middleware still sees a signed-in
-    // user: /sign-in bounces to /dashboard, and the dashboard then fails every
-    // request against a user that no longer exists. Killing the cookie here means
-    // the session dies with the account even if the client never signs out.
-    for (const name of SESSION_COOKIES) {
-      response.headers.append('Set-Cookie', expireCookie(name));
-    }
-    return response;
   } catch (error) {
     console.error('Error deleting account:', error);
     return Response.json(

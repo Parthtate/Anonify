@@ -108,13 +108,14 @@ export async function POST(request: Request) {
       }
     );
 
-    // Matched nothing: the recipient paused their inbox between the check above
-    // and this write.
+    // Matched nothing: between the check above and this write the recipient either
+    // paused their inbox or deleted the account. Telling someone to try later when
+    // the inbox no longer exists sends them back to a link that will never work.
     if (result.matchedCount === 0) {
-      return Response.json(
-        { message: 'User is not accepting messages', success: false },
-        { status: 403 }
-      );
+      const stillThere = await UserModel.exists({ _id: user._id });
+      return stillThere
+        ? Response.json({ message: 'User is not accepting messages', success: false }, { status: 403 })
+        : Response.json({ message: 'User not found', success: false }, { status: 404 });
     }
 
     return Response.json(

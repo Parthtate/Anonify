@@ -33,11 +33,20 @@ export default function SignInForm() {
 
   const onSubmit = async (data: z.infer<typeof signInSchema>) => {
     setFormError(null);
-    const result = await signIn('credentials', {
-      redirect: false,
-      identifier: data.identifier,
-      password: data.password,
-    });
+
+    let result;
+    try {
+      result = await signIn('credentials', {
+        redirect: false,
+        identifier: data.identifier,
+        password: data.password,
+      });
+    } catch {
+      // Without this an offline or 502 sign-in just stopped the spinner and said
+      // nothing at all, which reads as the button being broken.
+      setFormError('Could not reach the server. Check your connection and try again.');
+      return;
+    }
 
     if (result?.error) {
       setFormError(

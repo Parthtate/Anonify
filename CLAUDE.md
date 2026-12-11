@@ -58,6 +58,19 @@ claiming otherwise is the misrepresentation the FTC fined NGL for. Reported text
 only in-domain training data this project has — see `ml/README.md`, and note it is
 gitignored because it is real abuse sent to real users.
 
+**A session guard must check `_id`, not just the session.** Mongoose drops an
+undefined value from a filter, so `findByIdAndUpdate(undefined)` becomes a
+match-anything `{}` and writes to an arbitrary account. Every authenticated route
+guards `!session || !user?._id`. Today's tokens always carry `_id`, but a token
+issued before that claim, or any OAuth provider added later (NextAuth gives those
+`user.id`, not `user._id`), would make it live for every account at once.
+
+**The 18+ dashboard gate is an interstitial, not access control.** No route checks
+`ageConfirmedAt`, so a pre-gate account can still call the API directly and its
+`/u/` link keeps accepting notes. It exists to obtain the consent record, not to
+withhold the service. Do not describe it as a block, and if it ever has to be one,
+the check belongs beside the session check in each route.
+
 **Never backfill the 18+ affirmation.** `ageConfirmedAt` is evidence that a person
 was actually asked. Accounts predating the sign-up gate are asked once at the
 dashboard (`/api/confirm-age`, which only sets the field when it is absent, so a
@@ -89,7 +102,7 @@ npm run verify:moderation   # TypeScript model vs scikit-learn parity (307 fixtu
 npm run verify:prompts      # every starter prompt is sendable and unblocked
 npm run verify:share        # wa.me link encoding
 npm run verify:baseurl      # origin resolution
-npm run test:e2e            # 86 end-to-end API checks against a running server
+npm run test:e2e            # 89 end-to-end API checks against a running server
 npm run migrate:emails      # report mixed-case emails; add -- --apply to write
 ```
 

@@ -70,7 +70,11 @@ export default function UserDashboard() {
    */
   const endDeadSession = useCallback((error: unknown) => {
     if ((error as AxiosError)?.response?.status !== 404) return false;
-    signOut({ callbackUrl: '/' });
+    // If sign-out itself fails the cookie may survive, so leave anyway: staying on
+    // a dashboard for an account that is gone is the one outcome to avoid.
+    signOut({ redirect: false })
+      .catch(() => undefined)
+      .finally(() => window.location.replace('/'));
     return true;
   }, []);
 
@@ -163,6 +167,7 @@ export default function UserDashboard() {
       toast({ title: next ? 'Accepting new notes' : 'Paused. Your link now shows a notice.' });
     } catch (error) {
       setIsAccepting(previous);
+      if (endDeadSession(error)) return;
       const axiosError = error as AxiosError<ApiResponse>;
       toast({
         title: 'Could not update the setting',
@@ -180,6 +185,7 @@ export default function UserDashboard() {
       await axios.post<ApiResponse>('/api/confirm-age');
       setAgeConfirmed(true);
     } catch (error) {
+      if (endDeadSession(error)) return;
       const axiosError = error as AxiosError<ApiResponse>;
       toast({
         title: 'Could not save that',
@@ -200,6 +206,7 @@ export default function UserDashboard() {
       toast({ title: `Prompts updated for ${ROLE_LABELS[next].toLowerCase()}` });
     } catch (error) {
       setRole(previous);
+      if (endDeadSession(error)) return;
       const axiosError = error as AxiosError<ApiResponse>;
       toast({
         title: 'Could not update your prompts',
@@ -240,6 +247,7 @@ export default function UserDashboard() {
       const count = data.deleted ?? total;
       toast({ title: `Deleted ${count} ${count === 1 ? 'note' : 'notes'}` });
     } catch (error) {
+      if (endDeadSession(error)) return;
       const axiosError = error as AxiosError<ApiResponse>;
       toast({
         title: 'Could not delete your notes',

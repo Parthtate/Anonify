@@ -26,8 +26,15 @@ export const authOptions: NextAuthOptions = {
 
         await dbConnect();
 
+        // Trimmed before it is used for anything. Keying the limiter on the raw
+        // string made every whitespace padding a separate bucket, so " name",
+        // "name " and "name" each got their own ten attempts — a brute-force
+        // bypass — and account deletion then missed the padded buckets because it
+        // only knows the real username.
+        const trimmed = identifier.trim();
+
         const attempts = await rateLimit(
-          `signin:${identifier.toLowerCase()}`,
+          `signin:${trimmed.toLowerCase()}`,
           SIGN_IN_ATTEMPTS.limit,
           SIGN_IN_ATTEMPTS.windowMs
         );
@@ -38,7 +45,6 @@ export const authOptions: NextAuthOptions = {
         // The email is matched lowercase because that is how it is stored; the
         // username is matched verbatim because /u/<username> is case-sensitive.
         // Signing in by email with a capital letter used to report a wrong password.
-        const trimmed = identifier.trim();
         const user = await UserModel.findOne({
           $or: [{ email: trimmed.toLowerCase() }, { username: trimmed }],
         });
@@ -48,7 +54,11 @@ export const authOptions: NextAuthOptions = {
         const genericFailure = 'That username or password is not right.';
         if (!user) throw new Error(genericFailure);
         if (!user.isVerified) {
-          throw new Error('Please verify your email before signing in.');
+          // Names the recovery: there is no resend endpoint, and signing up again
+          // with the same address re-issues the code without touching the account.
+          throw new Error(
+            'Please verify your email first. Sign up again with the same address to get a new code.'
+          );
         }
         if (!(await bcrypt.compare(password, user.password))) {
           throw new Error(genericFailure);
@@ -79,6 +89,11 @@ export const authOptions: NextAuthOptions = {
   },
   session: {
     strategy: 'jwt',
+    // Resetting a password cannot invalidate a JWT that is already issued — it is
+    // stateless, and checking a revocation list would cost a database read on every
+    // request. Seven days instead of the 30-day default bounds how long a stolen
+    // cookie outlives a reset. A real revoke needs a token version on the user.
+    maxAge: 7 * 24 * 60 * 60,
   },
   secret: process.env.NEXTAUTH_SECRET,
   pages: {

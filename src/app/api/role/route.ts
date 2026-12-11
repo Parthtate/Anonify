@@ -13,7 +13,9 @@ export async function POST(request: Request) {
 
   const session = await getServerSession(authOptions);
   const user: User = session?.user;
-  if (!session || !user) {
+  // _id is required, not just a session: Mongoose drops an undefined _id from a
+  // filter, so findByIdAndUpdate(undefined) matches an arbitrary document.
+  if (!session || !user?._id) {
     return Response.json({ success: false, message: 'Not authenticated' }, { status: 401 });
   }
 

@@ -281,25 +281,37 @@ JAR=$(mktemp); req GET /api/auth/csrf
 CSRF=$(printf '%s' "$BODY" | sed -E 's/.*"csrfToken":"([^"]+)".*/\1/')
 req POST /api/delete-account '{"password":"x"}'; check "deletion needs auth" 401
 signin "$U" "$NEWP" >/dev/null
-# A bucket keyed to this account, so the purge has something to remove.
-dbnode "await rl.updateOne({_id:'send:to:'+process.argv[1]+':999'},{\$set:{count:1,expiresAt:new Date(Date.now()+36e5)}},{upsert:true});" >/dev/null
-BEFORE=$(dbnode "console.log(String(await rl.countDocuments({_id:new RegExp('^send:to:'+process.argv[1]+':')})))")
+# One bucket per prefix, so the email-keyed ones - the only keys that contain regex
+# metacharacters - are actually exercised. send:to: alone proves nothing about
+# escaping, because a username cannot contain a metacharacter.
+dbnode "const u=process.argv[1];const e=(await col.findOne({username:u})).email;for(const k of ['send:to:'+u,'verify:'+u,'signin:'+u.toLowerCase(),'signin:'+e,'signup:email:'+e,'forgot:email:'+e]){await rl.updateOne({_id:k+':999'},{\$set:{count:1,expiresAt:new Date(Date.now()+36e5)}},{upsert:true});}" >/dev/null
+# Substring match rather than a regex: replicating the escaping here would test the
+# copy, not the code. Any bucket id still containing this account identifies it.
+COUNT_MINE="const ids=(await rl.find({},{projection:{_id:1}}).toArray()).map(x=>String(x._id));console.log(String(ids.filter(i=>i.includes(process.argv[1])||i.includes('$EMAIL_LOWER')).length))"
+BEFORE=$(dbnode "$COUNT_MINE")
 req POST /api/delete-account '{}';                           check "password is required" 400
 req POST /api/delete-account '{"password":"wrongpassword"}'; check "wrong password refuses" 400 "not right"
 STILL=$(dbnode "console.log(await col.findOne({username:process.argv[1]})?'ALIVE':'GONE')")
 if [ "$STILL" = "ALIVE" ]; then
-  PASS=$((PASS+1)); printf 'PASS  %-48s account untouched\n' "a failed attempt deletes nothing"
+  PASS=$((PASS+1)); printf 'PASS  %-48s account untouched
+' "a failed attempt deletes nothing"
 else
-  FAIL=$((FAIL+1)); printf 'FAIL  %-48s account went anyway\n' "a failed attempt deletes nothing"
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s account went anyway
+' "a failed attempt deletes nothing"
 fi
+# Keep a live cookie: the delete response expires it, so without this copy the
+# stale-session paths below cannot be reached by the suite at all.
+cp "$JAR" "$JAR.stale"
 req POST /api/delete-account "{\"password\":\"$NEWP\"}";             check "correct password deletes" 200 "gone"
 AFTER=$(dbnode "console.log(await col.findOne({username:process.argv[1]})?'ALIVE':'GONE')")
 if [ "$AFTER" = "GONE" ]; then
-  PASS=$((PASS+1)); printf 'PASS  %-48s user document removed\n' "account is gone from the database"
+  PASS=$((PASS+1)); printf 'PASS  %-48s user document removed
+' "account is gone from the database"
 else
-  FAIL=$((FAIL+1)); printf 'FAIL  %-48s user document still present\n' "account is gone from the database"
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s user document still present
+' "account is gone from the database"
 fi
-LEFT=$(dbnode "console.log(String(await rl.countDocuments({_id:new RegExp('^send:to:'+process.argv[1]+':')})))")
+LEFT=$(dbnode "$COUNT_MINE")
 if [ "$BEFORE" != "0" ] && [ "$LEFT" = "0" ]; then
   PASS=$((PASS+1)); printf 'PASS  %-48s %s bucket(s) purged\n' "rate-limit buckets keyed to the user go too" "$BEFORE"
 else
@@ -316,6 +328,21 @@ else
 fi
 req GET /api/get-messages;                                   check "the dead session cannot read an inbox" 401
 req POST /api/delete-account "{\"password\":\"$NEWP\"}";             check "deleting twice is refused" 401
+# The stale-cookie paths: a retry after a lost response, and a second tab that
+# lost the race. Both must answer 404 AND expire the cookie, or they recreate the
+# stranded state the route exists to prevent: no account, a live session.
+SESSION_JAR=$JAR; JAR="$SESSION_JAR.stale"
+req GET /api/get-messages;                                   check "a stale session reads no inbox" 404
+req POST /api/delete-account "{\"password\":\"$NEWP\"}"
+                                                             check "a stale session deleting again is 404" 404
+if grep -q "next-auth.session-token" "$JAR"; then
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s stale cookie survived
+' "the 404 path kills the session too"
+else
+  PASS=$((PASS+1)); printf 'PASS  %-48s stale cookie cleared
+' "the 404 path kills the session too"
+fi
+rm -f "$JAR"; JAR=$SESSION_JAR
 SESSION_JAR=$JAR; JAR=$(mktemp)
 req POST /api/send-message "{\"username\":\"$U\",\"content\":\"$CLEAN\"}"
                                                              check "the public link is dead" 404

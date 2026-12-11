@@ -37,11 +37,16 @@ export function DeleteAccount({ username }: { username?: string }) {
       await axios.post<ApiResponse>('/api/delete-account', { password });
     } catch (err) {
       const axiosError = err as AxiosError<ApiResponse>;
-      setError(
-        axiosError.response?.data.message ?? 'Could not delete the account. Please try again.'
-      );
-      setIsDeleting(false);
-      return;
+      // 404 means it was already deleted — a retry after a lost response, or a
+      // second tab that got there first. That is the outcome being asked for, so
+      // it falls through to the sign-out rather than showing a failure.
+      if (axiosError.response?.status !== 404) {
+        setError(
+          axiosError.response?.data.message ?? 'Could not delete the account. Please try again.'
+        );
+        setIsDeleting(false);
+        return;
+      }
     }
 
     // The route has already expired the session cookie, so this is belt and braces:

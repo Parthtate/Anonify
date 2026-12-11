@@ -83,13 +83,19 @@ export async function POST(request: Request) {
 
     try {
       if (existingByEmail) {
-        // Same address, never verified: this is a retry, so re-issue the code. The
-        // username moves too, in case they came back to claim a different one.
-        existingByEmail.username = username;
-        existingByEmail.password = hashedPassword;
+        // Same address, never verified: re-issue the code and nothing else.
+        //
+        // The username and password are deliberately NOT rewritten. Until the code
+        // is entered nothing proves the requester owns this address, so anyone who
+        // knew it could rename the pending account, set their own password, release
+        // the original username and break the real owner's verification link — the
+        // code is looked up by username. Re-issuing only the code is safe because
+        // it goes to the address itself.
         existingByEmail.verifyCode = verifyCode;
         existingByEmail.verifyCodeExpiry = verifyCodeExpiry;
-        existingByEmail.ageConfirmedAt = new Date();
+        // Set once, never overwritten: the stored date is evidence of when the
+        // person was actually asked.
+        if (!existingByEmail.ageConfirmedAt) existingByEmail.ageConfirmedAt = new Date();
         await existingByEmail.save();
       } else {
         await UserModel.create({

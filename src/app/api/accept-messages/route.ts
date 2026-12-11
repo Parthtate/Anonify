@@ -13,7 +13,9 @@ export async function POST(request: Request) {
 
   const session = await getServerSession(authOptions);
   const user: User = session?.user;
-  if (!session || !session.user) {
+  // _id is required, not just a session: Mongoose drops an undefined _id from a
+  // filter, so findByIdAndUpdate(undefined) matches an arbitrary document.
+  if (!session || !user?._id) {
     return Response.json(
       { success: false, message: 'Not authenticated' },
       { status: 401 }
@@ -40,11 +42,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    // Update the user's message acceptance status
+    // Projected, and the document is not echoed back. Returning it whole sent the
+    // caller their own bcrypt hash, email, live verification code, reset-token hash
+    // and every note — into network logs and anything that captures XHR — to
+    // confirm a boolean the client already knows.
     const updatedUser = await UserModel.findByIdAndUpdate(
       userId,
       { isAcceptingMessages: acceptMessages },
-      { new: true }
+      { new: true, projection: { isAcceptingMessages: 1 } }
     );
 
     if (!updatedUser) {
@@ -63,7 +68,7 @@ export async function POST(request: Request) {
       {
         success: true,
         message: 'Message acceptance status updated successfully',
-        updatedUser,
+        isAcceptingMessages: updatedUser.isAcceptingMessages,
       },
       { status: 200 }
     );
@@ -85,8 +90,8 @@ export async function GET() {
   const session = await getServerSession(authOptions);
   const user = session?.user;
 
-  // Check if the user is authenticated
-  if (!session || !user) {
+  // _id is required, not just a session — see the POST handler above.
+  if (!session || !user?._id) {
     return Response.json(
       { success: false, message: 'Not authenticated' },
       { status: 401 }
