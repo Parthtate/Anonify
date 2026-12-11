@@ -194,8 +194,8 @@ export default async function Home() {
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-stone-600 md:text-lg">
                 Share one link. Anyone can write to you without signing in, and nothing about them
-                reaches you. The cruel stuff never arrives — a trained filter catches it at the
-                door.
+                reaches you. Most of the cruelty never arrives — a trained filter catches it at
+                the door.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">

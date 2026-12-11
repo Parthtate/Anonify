@@ -74,9 +74,23 @@ export default function PrivacyPage() {
             <td>Until you delete your account</td>
           </tr>
           <tr>
+            <td>
+              Your inbox settings: which group you said writes to you, whether the inbox is
+              paused, and whether the email address has been verified
+            </td>
+            <td>
+              Choosing which starter prompts visitors are offered, and running the inbox. The
+              group you pick is your own choice and is never guessed from anything you do
+            </td>
+            <td>Until you delete your account</td>
+          </tr>
+          <tr>
             <td>Six-digit verification code</td>
             <td>Confirming your email at sign-up</td>
-            <td>Expires one hour after it is issued</td>
+            <td>
+              Valid for one hour, and erased the moment you verify. If you never verify, the last
+              code stays with the unverified account until it is deleted
+            </td>
           </tr>
           <tr>
             <td>Password-reset token</td>
@@ -132,7 +146,8 @@ export default function PrivacyPage() {
       <h2 id="rate-limiting">Abuse prevention, and the one place IP addresses appear</h2>
       <p>
         To stop one person flooding an inbox or guessing passwords, Anonify keeps short-lived
-        counters. Some are keyed by IP address, others by username or email address. These
+        counters. Some are keyed by IP address, others by username, email address or account id.
+        These
         counters hold only a key and a number — never the content of a note.
       </p>
       <p>
@@ -150,9 +165,13 @@ export default function PrivacyPage() {
 
       <h2>Cookies</h2>
       <p>
-        One cookie is set, and only after you sign in: a session cookie that keeps you signed in.
-        There are no advertising, analytics or tracking cookies. Visitors who only write you a
-        note are not given a cookie at all.
+        Three first-party cookies, all set by the sign-in library and none of them for tracking.
+        Two are set on any visit, including by someone who only writes you a note: a CSRF token
+        and a return-address cookie, both of which exist to make signing in safe. The third is a
+        session cookie, added only after you sign in. All three are readable only by the server,
+        never by scripts in the page, and there are no advertising, analytics or tracking cookies.
+        Anonify sets nothing on the page you write a note on; these come from the sign-in library
+        loading on every page.
       </p>
 
       <h2>Who else processes your data</h2>
@@ -182,15 +201,20 @@ export default function PrivacyPage() {
       <p>
         You can delete your account yourself, at any time, from your dashboard. It removes the
         account, your email address, your password and every note in it from the database
-        immediately, along with the short-lived rate-limiting counters keyed to you. Nothing is
-        archived and it cannot be undone. You can also delete individual notes or your whole
+        immediately, along with the short-lived rate-limiting counters keyed to your username,
+        email address and account id. Counters keyed to an IP address are left to expire on their
+        own, within the hour, because an address is shared with whoever else is behind it and
+        clearing it would lift their flood limit too. Nothing is archived and it cannot be
+        undone. You can also delete individual notes or your whole
         inbox, and pause your link so no new notes arrive.
       </p>
       <p>
-        One exception, stated plainly: the text of a note you previously{' '}
-        <a href="#reported">reported</a> stays in the filter&apos;s training data. It holds
+        Two things are not removed, stated plainly. The text of a note you previously{' '}
+        <a href="#reported">reported</a> stays in the filter&apos;s training data: it holds
         nothing identifying you or the sender and is not linked to your account, so there is no
-        way to attribute it to you, and nothing personal in it to remove.
+        way to attribute it to you, and nothing personal in it to remove. And the verification or
+        password-reset emails already sent to you remain in the mail provider&apos;s own delivery
+        records, under its retention policy rather than Anonify&apos;s.
       </p>
       <p>
         To see what is held about you, or to correct it, write to{' '}

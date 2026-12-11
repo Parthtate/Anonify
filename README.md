@@ -2,8 +2,8 @@
 
 Anonify is an anonymous messaging platform. You share one link, anyone can write to you
 without signing in, and nothing about the sender reaches you. A trained classifier screens
-every note and refuses abusive ones **before** they are stored — so the recipient never has
-to read them.
+every note and refuses abusive ones **before** they are stored, so most of them never reach
+the recipient at all.
 
 It addresses a real problem with anonymous inboxes: anonymity invites honesty, but it also
 invites abuse. Anonify keeps the first and filters the second.
@@ -29,8 +29,8 @@ https://github.com/user-attachments/assets/f4e9b7c4-548e-46cd-bec1-ebc3a68d2370
 - **18+ only** — creating an inbox requires confirming it, and the affirmation is recorded
 - **Delete your account yourself** — the account, every note in it, and the rate-limit
   counters keyed to you go from the database immediately
-- **Report a note** — it leaves your inbox, and its words feed back into the filter so the
-  next one like it is refused before delivery
+- **Report a note** — it leaves your inbox, and its words are kept as training data for the
+  next time the filter is retrained
 - **Prompts that fit the inbox** — pick who writes to you and visitors get starters for that, rotated daily, so nobody faces an empty box
 - **Share it where people are** — copy link, one-tap WhatsApp, the OS share sheet, and a printable QR card with your name on it
 
@@ -49,10 +49,12 @@ third-party moderation API, at request time. A note never leaves the server to b
 `npm run verify:moderation` asserts the TypeScript implementation reproduces scikit-learn's
 output exactly (307 fixtures, max probability drift ~1.75e-7).
 
-Measured on held-out data: **0.966 AUC**. At the shipped threshold of 0.7 it blocks about
-half of all toxic comments while wrongly blocking ~0.3% of ordinary ones — deliberately
-tuned against punishing innocent messages. See [`ml/README.md`](ml/README.md) for the
-retraining pipeline and the known limits.
+Measured on the held-out fold by [`ml/evaluate_model.py`](ml/evaluate_model.py), which
+scores the committed model rather than retraining it: **0.9663 AUC** over 31,915 rows. At
+the shipped threshold of 0.7 it catches **49.4%** of toxic comments while wrongly blocking
+**0.30%** of ordinary ones — deliberately tuned against punishing innocent messages. Re-run
+that script to reproduce the numbers; see [`ml/README.md`](ml/README.md) for the retraining
+pipeline and the known limits.
 
 ---
 
@@ -112,7 +114,7 @@ npm run verify:share        # wa.me link encoding
 npm run verify:ratelimit-keys  # account-deletion purge keys and pattern
 npm run verify:prompts      # every starter prompt is sendable and unblocked
 npm run export:reports      # summarise reported notes; add -- --write for the CSV
-npm run test:e2e            # 89 end-to-end API checks against a running server
+npm run test:e2e            # 99 end-to-end API checks against a running server
 npm run migrate:emails      # report mixed-case stored emails; add -- --apply to fix
 ```
 

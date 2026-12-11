@@ -88,6 +88,23 @@ to attribute or remove, and IP-keyed buckets, which are shared and would lift th
 limit for whoever else is behind that address. Every authed route already 404s on a
 missing user; the client signs out so it never has to.
 
+**A spent verification code is erased, not kept.** `/api/verify-code` sets `isVerified` and
+`$unset`s `verifyCode`/`verifyCodeExpiry` in one atomic update, because the Privacy Policy
+publishes that code's lifetime as a fact. Both fields are therefore *optional* in
+`src/model/User.ts` — marking them `required` again would break password reset, which calls
+`user.save()` on an account that has already verified. The route answers an already-verified
+account with success *before* it looks at the code: the code is gone, so a refresh or a second
+click on the email link would otherwise read as a wrong code, then after an hour as an expired
+one, and `/api/resend-code` only answers unverified accounts — a dead end with no way out of it.
+
+**Every public endpoint is rate limited, including the two that only read.**
+`check-username-unique` and `moderation-demo` write nothing, but uncapped the first
+enumerates every account on the service and the second runs the classifier on arbitrary text
+in the same process that handles real sends. Both are keyed `*:ip:*`, which is the segment
+`tests/verify-ratelimit-keys.mjs` uses to tell a shared bucket from an account-scoped one —
+so an IP-keyed key must always carry it, or the deletion purge guard will demand it be
+purged on account deletion.
+
 **Writes to the `messages` array must be atomic.** Use `$push`, never
 load-append-`save()`: two notes arriving at once raced on the in-memory array and
 one was lost.
@@ -102,7 +119,9 @@ npm run verify:moderation   # TypeScript model vs scikit-learn parity (307 fixtu
 npm run verify:prompts      # every starter prompt is sendable and unblocked
 npm run verify:share        # wa.me link encoding
 npm run verify:baseurl      # origin resolution
-npm run test:e2e            # 89 end-to-end API checks against a running server
+npm run verify:ratelimit-keys # every account-scoped bucket is in the deletion purge list
+npm run export:reports      # reported notes -> ml/reported.csv; add -- --write to save
+npm run test:e2e            # 99 end-to-end API checks against a running server
 npm run migrate:emails      # report mixed-case emails; add -- --apply to write
 ```
 

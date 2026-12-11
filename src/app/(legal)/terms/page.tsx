@@ -39,9 +39,12 @@ export default function TermsPage() {
 
       <h2 id="anonymous">3. Senders are anonymous, and that is not reversible</h2>
       <p>
-        No sender identity is collected, so there is no way to find out who sent a note. This
-        applies to you, and it applies to the operator. There is no feature, no upgrade and no
-        request that will reveal a sender, because the information does not exist.
+        No sender identity is stored with a note, so there is no way to find out who sent one.
+        This applies to you, and it applies to the operator: there is no feature, no upgrade and
+        no request that will reveal a sender. The only place a sender&apos;s IP address appears at
+        all is a short-lived abuse counter holding a key and a number, never the note, and nothing
+        stored links the two — see the{' '}
+        <a href="/privacy#rate-limiting">Privacy Policy</a> for exactly what that record is.
       </p>
       <p>
         It follows that a specific sender cannot be blocked. If notes become unwelcome, pause your
