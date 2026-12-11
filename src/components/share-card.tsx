@@ -163,8 +163,8 @@ export function ShareCard({ username, profileUrl, copied, onCopy }: ShareCardPro
             are the whole story. */}
         {canShare && (
           <button type="button" onClick={handleNativeShare} className={rowItemClass}>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-200">
-              <Share2 className="h-3.5 w-3.5 text-stone-700" aria-hidden="true" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-leaf">
+              <Share2 className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
             </span>
             More apps…
           </button>
@@ -177,8 +177,8 @@ export function ShareCard({ username, profileUrl, copied, onCopy }: ShareCardPro
           aria-controls="qr-panel"
           className={rowItemClass}
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-200">
-            <QrCode className="h-3.5 w-3.5 text-stone-700" aria-hidden="true" />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-leaf">
+            <QrCode className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
           </span>
           {showQr ? 'Hide QR code' : 'QR code'}
         </button>

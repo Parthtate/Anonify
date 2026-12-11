@@ -5,7 +5,6 @@ import { authOptions } from '@/app/api/auth/[...nextauth]/options';
 import {
   Ban,
   Github,
-  Instagram,
   Link2,
   PauseCircle,
   QrCode,
@@ -19,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
 import { SiteHeader, headerGhostClass, headerPrimaryClass } from '@/components/site-header';
 import { FaqList, FilterDemo } from '@/components/landing-interactive';
-import { WhatsAppIcon } from '@/components/brand-icons';
+import { InstagramIcon, WhatsAppIcon } from '@/components/brand-icons';
 import { siteUrl } from '@/lib/baseUrl';
 
 const REPO = 'https://github.com/Parthtate/Anonify';
@@ -79,16 +78,20 @@ const FEATURES = [
 const SHARE_ROUTES = [
   {
     icon: WhatsAppIcon,
+    iconClass: 'text-[#25D366]',
     title: 'WhatsApp, in one tap',
     body: 'A status or a group chat is where most of these links actually get opened. One tap from your dashboard, with the message already written.',
   },
   {
-    icon: Instagram,
+    // Self-coloured: the mark is a gradient, so there is no single text colour.
+    icon: InstagramIcon,
+    iconClass: '',
     title: 'Instagram, in two',
     body: 'Download your card, post it, then drop your link on top with Instagram’s link sticker. Two steps, because no website can post to your story for you — whatever other apps imply.',
   },
   {
     icon: QrCode,
+    iconClass: 'text-olive',
     title: 'A QR code for the real world',
     body: 'Print it on a card, stick it on a noticeboard, or put it on a slide. Your name is on the code, so people know whose inbox they are opening.',
   },
@@ -322,7 +325,7 @@ export default async function Home() {
                 key={route.title}
                 className="rounded-xl border border-leaf bg-white p-5 shadow-sm"
               >
-                <route.icon className="h-5 w-5 text-olive" aria-hidden="true" />
+                <route.icon className={cn('h-6 w-6', route.iconClass)} aria-hidden="true" />
                 <h3 className="mt-3 font-display text-lg font-bold text-stone-900">
                   {route.title}
                 </h3>
