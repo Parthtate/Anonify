@@ -7,6 +7,7 @@ import { Loader2, RefreshCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { MessageCard } from '@/components/message-card';
 import { ShareCard } from '@/components/share-card';
+import { DeleteAccount } from '@/components/delete-account';
 import { DEFAULT_ROLE, ROLES, ROLE_HINTS, ROLE_LABELS, type Role } from '@/lib/prompts';
 import {
   AlertDialog,
@@ -502,6 +503,8 @@ export default function UserDashboard() {
             </>
           )}
         </section>
+
+        <DeleteAccount username={username} />
       </div>
     </main>
   );

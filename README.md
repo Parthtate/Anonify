@@ -27,6 +27,8 @@ https://github.com/user-attachments/assets/f4e9b7c4-548e-46cd-bec1-ebc3a68d2370
 - **Rate limiting** — per-IP, per-recipient and per-email caps on every public endpoint
 - **Case-insensitive sign-in** — addresses are normalised on write, so a capital letter never locks you out
 - **18+ only** — creating an inbox requires confirming it, and the affirmation is recorded
+- **Delete your account yourself** — the account, every note in it, and the rate-limit
+  counters keyed to you go from the database immediately
 - **Report a note** — it leaves your inbox, and its words feed back into the filter so the
   next one like it is refused before delivery
 - **Prompts that fit the inbox** — pick who writes to you and visitors get starters for that, rotated daily, so nobody faces an empty box
@@ -109,7 +111,7 @@ npm run verify:baseurl      # origin resolution: NEXTAUTH_URL, VERCEL_URL, local
 npm run verify:share        # wa.me link encoding
 npm run verify:prompts      # every starter prompt is sendable and unblocked
 npm run export:reports      # summarise reported notes; add -- --write for the CSV
-npm run test:e2e            # 75 end-to-end API checks against a running server
+npm run test:e2e            # 85 end-to-end API checks against a running server
 npm run migrate:emails      # report mixed-case stored emails; add -- --apply to fix
 ```
 

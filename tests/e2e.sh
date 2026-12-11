@@ -274,6 +274,47 @@ else
   FAIL=$((FAIL+1)); printf 'FAIL  %-48s never hit 429 in 34 requests\n' "send-message is rate limited"
 fi
 
+
+echo "--- account deletion (runs last: it destroys the test account) ---"
+# The rate-limit section above left JAR on a signed-out jar; sign back in.
+JAR=$(mktemp); req GET /api/auth/csrf
+CSRF=$(printf '%s' "$BODY" | sed -E 's/.*"csrfToken":"([^"]+)".*/\1/')
+req POST /api/delete-account '{"password":"x"}'; check "deletion needs auth" 401
+signin "$U" "$NEWP" >/dev/null
+# A bucket keyed to this account, so the purge has something to remove.
+dbnode "await rl.updateOne({_id:'send:to:'+process.argv[1]+':999'},{\$set:{count:1,expiresAt:new Date(Date.now()+36e5)}},{upsert:true});" >/dev/null
+BEFORE=$(dbnode "console.log(String(await rl.countDocuments({_id:new RegExp('^send:to:'+process.argv[1]+':')})))")
+req POST /api/delete-account '{}';                           check "password is required" 400
+req POST /api/delete-account '{"password":"wrongpassword"}'; check "wrong password refuses" 400 "not right"
+STILL=$(dbnode "console.log(await col.findOne({username:process.argv[1]})?'ALIVE':'GONE')")
+if [ "$STILL" = "ALIVE" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s account untouched\n' "a failed attempt deletes nothing"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s account went anyway\n' "a failed attempt deletes nothing"
+fi
+req POST /api/delete-account "{\"password\":\"$NEWP\"}";             check "correct password deletes" 200 "gone"
+AFTER=$(dbnode "console.log(await col.findOne({username:process.argv[1]})?'ALIVE':'GONE')")
+if [ "$AFTER" = "GONE" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s user document removed\n' "account is gone from the database"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s user document still present\n' "account is gone from the database"
+fi
+LEFT=$(dbnode "console.log(String(await rl.countDocuments({_id:new RegExp('^send:to:'+process.argv[1]+':')})))")
+if [ "$BEFORE" != "0" ] && [ "$LEFT" = "0" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s %s bucket(s) purged\n' "rate-limit buckets keyed to the user go too" "$BEFORE"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s before=%s after=%s\n' "rate-limit buckets keyed to the user go too" "$BEFORE" "$LEFT"
+fi
+# The session cookie outlives the account; every authed route must cope.
+req GET /api/get-messages;                                   check "stale session cannot read an inbox" 404
+req POST /api/delete-account "{\"password\":\"$NEWP\"}";             check "deleting twice is 404" 404
+SESSION_JAR=$JAR; JAR=$(mktemp)
+req POST /api/send-message "{\"username\":\"$U\",\"content\":\"$CLEAN\"}"
+                                                             check "the public link is dead" 404
+JAR=$SESSION_JAR
+REPORTS=$(dbnode "console.log(String(await rep.countDocuments({})))")
+echo "      reports left untouched: $REPORTS (anonymous by design, never deleted)"
+
 echo
 echo "--- cleanup ---"
 dbnode "const r=await col.deleteMany({\$or:[{username:/^(e2e_|tmp_|anonify_demo)/},{email:(env.E2E_EMAIL||env.BREVO_SENDER_EMAIL)}]});await rl.deleteMany({});console.log('  removed '+r.deletedCount+' test account(s); users now '+await col.countDocuments());"

@@ -54,6 +54,32 @@ export function clientIp(request: Request): string {
   return request.headers.get('x-real-ip')?.trim() || 'local';
 }
 
+/** Mongo stores the window number in the id, so a key matches as a prefix. */
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Removes every bucket belonging to the given keys, across all their windows.
+ *
+ * Used when an account is deleted: buckets keyed by a username, an email address
+ * or a user id hold personal data, and although each expires within the hour,
+ * "deleted" should not mean "in about an hour". IP-keyed buckets are deliberately
+ * left alone — an address is shared, so purging it would lift the flood limit for
+ * whoever else is behind it.
+ */
+export async function purgeRateLimits(keys: string[]): Promise<number> {
+  if (keys.length === 0) return 0;
+  try {
+    const pattern = `^(${keys.map(escapeRegex).join('|')}):\\d+$`;
+    const result = await RateLimitModel.deleteMany({ _id: { $regex: pattern } });
+    return result.deletedCount ?? 0;
+  } catch (error) {
+    // Never fails the caller: the account itself is already gone by this point,
+    // and every bucket expires on its own regardless.
+    console.error('Could not purge rate-limit buckets:', error);
+    return 0;
+  }
+}
+
 export function tooManyRequests(message: string, retryAfterSeconds: number) {
   return Response.json(
     { success: false, message },

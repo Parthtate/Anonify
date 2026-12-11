@@ -108,8 +108,10 @@ export default function TermsPage() {
 
       <h2>8. Ending it</h2>
       <p>
-        Delete your notes or pause your link at any time from your dashboard. To delete the
-        account entirely, write to <a href="mailto:hello@anonify.in">hello@anonify.in</a>.
+        Delete your notes, pause your link, or delete the whole account at any time from
+        your dashboard. Deleting the account removes it and every note in it immediately,
+        and cannot be undone. Your username becomes available again afterwards, so someone
+        else may claim it.
       </p>
       <p>
         Accounts that breach these terms may be suspended or removed, usually without warning

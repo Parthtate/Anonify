@@ -56,22 +56,22 @@ export default function PrivacyPage() {
           <tr>
             <td>Username</td>
             <td>Your public link</td>
-            <td>Until you ask for deletion</td>
+            <td>Until you delete your account</td>
           </tr>
           <tr>
             <td>Email address</td>
             <td>Verifying the account and resetting the password</td>
-            <td>Until you ask for deletion</td>
+            <td>Until you delete your account</td>
           </tr>
           <tr>
             <td>Password</td>
             <td>Signing in. Stored only as a bcrypt hash — the password itself is never stored</td>
-            <td>Until you ask for deletion</td>
+            <td>Until you delete your account</td>
           </tr>
           <tr>
             <td>A record that you confirmed being 18 or older</td>
             <td>Evidence that the age requirement was applied</td>
-            <td>Until you ask for deletion</td>
+            <td>Until you delete your account</td>
           </tr>
           <tr>
             <td>Six-digit verification code</td>
@@ -116,7 +116,7 @@ export default function PrivacyPage() {
         there is nothing in your inbox to read, and nothing retained about it.
       </p>
 
-      <h3>Notes you report</h3>
+      <h3 id="reported">Notes you report</h3>
       <p>
         If you report a note, it is removed from your inbox and its words are copied into a
         separate record used to improve the filter. That record holds the text, the score the
@@ -180,10 +180,21 @@ export default function PrivacyPage() {
 
       <h2>Your rights</h2>
       <p>
-        You can ask to see what is held about you, correct it, or have the account and everything
-        in it deleted. You can delete individual notes or your whole inbox yourself at any time
-        from your dashboard, and pause your link so no new notes arrive. For account deletion,
-        write to <a href="mailto:hello@anonify.in">hello@anonify.in</a>.
+        You can delete your account yourself, at any time, from your dashboard. It removes the
+        account, your email address, your password and every note in it from the database
+        immediately, along with the short-lived rate-limiting counters keyed to you. Nothing is
+        archived and it cannot be undone. You can also delete individual notes or your whole
+        inbox, and pause your link so no new notes arrive.
+      </p>
+      <p>
+        One exception, stated plainly: the text of a note you previously{' '}
+        <a href="#reported">reported</a> stays in the filter&apos;s training data. It holds
+        nothing identifying you or the sender and is not linked to your account, so there is no
+        way to attribute it to you, and nothing personal in it to remove.
+      </p>
+      <p>
+        To see what is held about you, or to correct it, write to{' '}
+        <a href="mailto:hello@anonify.in">hello@anonify.in</a>.
       </p>
       <p>
         One limit worth stating plainly: because no sender identity is recorded, Anonify{' '}

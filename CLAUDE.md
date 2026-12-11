@@ -64,6 +64,17 @@ dashboard (`/api/confirm-age`, which only sets the field when it is absent, so a
 real date is never overwritten). A migration that stamped them in bulk would
 invent a consent nobody gave, which is the kind of record regulators act on.
 
+**Account deletion removes everything attributable, and nothing else.**
+`/api/delete-account` needs the session *and* a password re-entry, because a valid
+session can outlive its account and an unattended laptop must not be enough. It reads
+the username and email before deleting (they are gone with the document), removes the
+`User` document — notes are embedded, so the inbox goes with it — then best-effort
+purges the rate-limit buckets keyed to that username, email and id. Two things are
+deliberately kept: reported note text, which carries no identifier so there is nothing
+to attribute or remove, and IP-keyed buckets, which are shared and would lift the flood
+limit for whoever else is behind that address. Every authed route already 404s on a
+missing user; the client signs out so it never has to.
+
 **Writes to the `messages` array must be atomic.** Use `$push`, never
 load-append-`save()`: two notes arriving at once raced on the in-memory array and
 one was lost.
@@ -78,7 +89,7 @@ npm run verify:moderation   # TypeScript model vs scikit-learn parity (307 fixtu
 npm run verify:prompts      # every starter prompt is sendable and unblocked
 npm run verify:share        # wa.me link encoding
 npm run verify:baseurl      # origin resolution
-npm run test:e2e            # 75 end-to-end API checks against a running server
+npm run test:e2e            # 85 end-to-end API checks against a running server
 npm run migrate:emails      # report mixed-case emails; add -- --apply to write
 ```
 
