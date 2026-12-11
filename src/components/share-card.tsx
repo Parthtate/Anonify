@@ -6,6 +6,7 @@ import { Check, Copy, Download, ExternalLink, Loader2, QrCode, Share2 } from 'lu
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
+import { WhatsAppIcon } from '@/components/brand-icons';
 import {
   canNativeShare,
   nativeShare,
@@ -151,9 +152,9 @@ export function ShareCard({ username, profileUrl, copied, onCopy }: ShareCardPro
         >
           <span
             aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-xs font-bold text-white"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white"
           >
-            W
+            <WhatsAppIcon className="h-4 w-4" />
           </span>
           Share on WhatsApp
         </a>

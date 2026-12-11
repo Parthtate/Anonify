@@ -7,7 +7,6 @@ import {
   Github,
   Instagram,
   Link2,
-  MessageCircle,
   PauseCircle,
   QrCode,
   Send,
@@ -20,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
 import { SiteHeader, headerGhostClass, headerPrimaryClass } from '@/components/site-header';
 import { FaqList, FilterDemo } from '@/components/landing-interactive';
+import { WhatsAppIcon } from '@/components/brand-icons';
 import { siteUrl } from '@/lib/baseUrl';
 
 const REPO = 'https://github.com/Parthtate/Anonify';
@@ -78,7 +78,7 @@ const FEATURES = [
 
 const SHARE_ROUTES = [
   {
-    icon: MessageCircle,
+    icon: WhatsAppIcon,
     title: 'WhatsApp, in one tap',
     body: 'A status or a group chat is where most of these links actually get opened. One tap from your dashboard, with the message already written.',
   },
@@ -505,7 +505,6 @@ export default async function Home() {
               <Link href="/privacy" className="underline-offset-4 hover:text-stone-900 hover:underline">
                 Privacy
               </Link>
-              <span>18+ only</span>
             </nav>
           </div>
         </div>
