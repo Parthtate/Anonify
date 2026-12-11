@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
   const _user: User = session?.user;
 
-  if (!session || !_user) {
+  if (!session || !_user?._id) {
     return Response.json(
       { success: false, message: 'Not authenticated' },
       { status: 401 }

@@ -17,8 +17,9 @@ X = vectorizer.transform([message])
 probabilities = model.predict_proba(X)[0]
 offensive_prob = probabilities[1]  # Probability of being offensive
 
-# Set a custom threshold (e.g., 0.7 instead of 0.5)
-THRESHOLD = 0.8
+# Must match OFFENSIVE_THRESHOLD in src/lib/moderate.ts, or this scratch tool
+# reports a verdict the app would not give.
+THRESHOLD = 0.7
 prediction = 1 if offensive_prob >= THRESHOLD else 0
 
 # # Log the details

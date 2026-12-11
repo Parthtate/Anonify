@@ -65,8 +65,10 @@ export default function UserDashboard() {
    * as signed in, which is how a dead session ends up stuck on a failing dashboard.
    * Ending it from here is the only place that can tell.
    *
-   * Only these two endpoints qualify. A 404 from delete-message or report-message
-   * means the note is gone, not the account.
+   * Applied to every call whose 404 can only mean the account itself is gone:
+   * get-messages, accept-messages, confirm-age, role and delete-messages. Not to
+   * delete-message or report-message, where a 404 means that one note is already
+   * gone and the account is fine.
    */
   const endDeadSession = useCallback((error: unknown) => {
     if ((error as AxiosError)?.response?.status !== 404) return false;

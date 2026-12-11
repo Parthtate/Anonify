@@ -10,7 +10,7 @@
  * Jigsaw corpus does not contain. Feeding them back is the point of the report button.
  *
  * The output is NOT committed. It contains the abusive text users reported, and
- * ml/.gitignore keeps it out of the repository.
+ * the root .gitignore keeps it out of the repository.
  *
  * After writing it:  python ml/train_model.py  (picks reported.csv up automatically)
  *                    python ml/export_model.py && python ml/make_fixtures.py

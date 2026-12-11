@@ -2,6 +2,7 @@ import dbConnect from '@/lib/dbConnect';
 import UserModel from '@/model/User';
 import { z } from 'zod';
 import { usernameValidation } from '@/schemas/signUpSchema';
+import { clientIp, rateLimit, tooManyRequests } from '@/lib/rateLimit';
 
 const UsernameQuerySchema = z.object({
   username: usernameValidation,
@@ -9,6 +10,11 @@ const UsernameQuerySchema = z.object({
 
 // Never prerendered: this handler needs a live database and the request's query string.
 export const dynamic = 'force-dynamic';
+
+// Answering "is this name taken" is the point, so the oracle cannot be closed --
+// but uncapped it enumerates every account on the service. The sign-up form
+// debounces to roughly one call per name tried, so this is far above real use.
+const PER_IP = { limit: 60, windowMs: 5 * 60 * 1000 };
 
 export async function GET(request: Request) {
   await dbConnect();
@@ -32,6 +38,15 @@ export async function GET(request: Request) {
               : 'Invalid query parameters',
         },
         { status: 400 }
+      );
+    }
+
+    // Charged after validation so a malformed query cannot burn a real visitor's budget.
+    const quota = await rateLimit(`username:ip:${clientIp(request)}`, PER_IP.limit, PER_IP.windowMs);
+    if (!quota.ok) {
+      return tooManyRequests(
+        'Too many username checks. Please wait a few minutes.',
+        quota.retryAfterSeconds
       );
     }
 
