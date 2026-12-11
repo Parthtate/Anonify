@@ -5,6 +5,7 @@ import { authOptions } from '../auth/[...nextauth]/options';
 import dbConnect from '@/lib/dbConnect';
 import UserModel from '@/model/User';
 import { purgeRateLimits, rateLimit, tooManyRequests } from '@/lib/rateLimit';
+import { accountRateLimitKeys } from '@/lib/rateLimitKeys';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,16 @@ export const dynamic = 'force-dynamic';
 // Keyed on the account, not the IP: a shared campus network must not lock everyone
 // else out of deleting their own account.
 const ATTEMPTS = { limit: 5, windowMs: 60 * 60 * 1000 };
+
+// NextAuth picks the __Secure- name over HTTPS and the bare one otherwise. Both are
+// cleared because the route cannot tell which one the browser holds, and expiring a
+// cookie that was never set is a no-op. The JWT here carries only an id, a username
+// and two flags, so it never grows large enough for NextAuth to chunk it.
+const SESSION_COOKIES = ['next-auth.session-token', '__Secure-next-auth.session-token'];
+
+const expireCookie = (name: string) =>
+  `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax` +
+  (name.startsWith('__Secure-') ? '; Secure' : '');
 
 /**
  * Deletes the account and everything attributable to it.
@@ -95,24 +106,26 @@ export async function POST(request: Request) {
     // Best effort, and after the fact: the account is already gone, which is what
     // was asked for. A failure here is logged, never surfaced, and every bucket
     // expires on its own anyway.
-    const purged = await purgeRateLimits([
-      // sign-in accepts either identifier, and lowercases before keying.
-      `signin:${email.toLowerCase()}`,
-      `signin:${username.toLowerCase()}`,
-      `signup:email:${email}`,
-      `forgot:email:${email}`,
-      `verify:${username}`,
-      `send:to:${username}`,
-      `report:${user._id}`,
-      `deleteaccount:${user._id}`,
-    ]);
+    const purged = await purgeRateLimits(
+      accountRateLimitKeys({ username, email, userId: String(user._id) })
+    );
 
     console.log(`Account deleted. ${purged} rate-limit bucket(s) purged.`);
 
-    return Response.json(
+    const response = Response.json(
       { success: true, message: 'Your account and every note in it are gone.' },
       { status: 200 }
     );
+
+    // The session is a stateless JWT, so it stays valid in the browser after the
+    // account behind it is gone. Left alone, the middleware still sees a signed-in
+    // user: /sign-in bounces to /dashboard, and the dashboard then fails every
+    // request against a user that no longer exists. Killing the cookie here means
+    // the session dies with the account even if the client never signs out.
+    for (const name of SESSION_COOKIES) {
+      response.headers.append('Set-Cookie', expireCookie(name));
+    }
+    return response;
   } catch (error) {
     console.error('Error deleting account:', error);
     return Response.json(

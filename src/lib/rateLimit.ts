@@ -1,4 +1,5 @@
 import RateLimitModel from '@/model/RateLimit';
+import { bucketPattern } from '@/lib/rateLimitKeys';
 
 type Result = { ok: boolean; retryAfterSeconds: number };
 
@@ -54,9 +55,6 @@ export function clientIp(request: Request): string {
   return request.headers.get('x-real-ip')?.trim() || 'local';
 }
 
-/** Mongo stores the window number in the id, so a key matches as a prefix. */
-const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /**
  * Removes every bucket belonging to the given keys, across all their windows.
  *
@@ -69,8 +67,7 @@ const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$
 export async function purgeRateLimits(keys: string[]): Promise<number> {
   if (keys.length === 0) return 0;
   try {
-    const pattern = `^(${keys.map(escapeRegex).join('|')}):\\d+$`;
-    const result = await RateLimitModel.deleteMany({ _id: { $regex: pattern } });
+    const result = await RateLimitModel.deleteMany({ _id: { $regex: bucketPattern(keys) } });
     return result.deletedCount ?? 0;
   } catch (error) {
     // Never fails the caller: the account itself is already gone by this point,

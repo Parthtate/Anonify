@@ -13,7 +13,8 @@
     "verify:baseurl": "node --experimental-strip-types tests/verify-baseurl.mjs",
     "verify:share": "node --experimental-strip-types tests/verify-share.mjs",
     "verify:prompts": "node --experimental-strip-types tests/verify-prompts.mjs",
-    "export:reports": "node ml/export_reports.mjs"
+    "export:reports": "node ml/export_reports.mjs",
+    "verify:ratelimit-keys": "node --experimental-strip-types tests/verify-ratelimit-keys.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.3.3",

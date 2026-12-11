@@ -28,18 +28,35 @@ export function DeleteAccount({ username }: { username?: string }) {
   const handleDelete = async () => {
     setError(null);
     setIsDeleting(true);
+
+    // Only a failure of this call means the account still exists. Everything after
+    // it runs against an account that is already gone, so nothing below may report
+    // a deletion failure — that is what previously left people on the dashboard
+    // being told the delete had failed when it had in fact succeeded.
     try {
       await axios.post<ApiResponse>('/api/delete-account', { password });
-      // Signed out rather than redirected: the session cookie outlives the account,
-      // and every page it can still reach would error on a user that is gone.
-      await signOut({ callbackUrl: '/' });
     } catch (err) {
       const axiosError = err as AxiosError<ApiResponse>;
       setError(
         axiosError.response?.data.message ?? 'Could not delete the account. Please try again.'
       );
       setIsDeleting(false);
+      return;
     }
+
+    // The route has already expired the session cookie, so this is belt and braces:
+    // it clears next-auth's client-side cache so no stale session is broadcast to
+    // other tabs. redirect:false because the navigation below has to happen either
+    // way, and a failed sign-out must not strand anyone on a dead dashboard.
+    try {
+      await signOut({ redirect: false });
+    } catch {
+      // Ignored on purpose: the account is gone and the cookie with it.
+    }
+
+    // replace, not assign: Back must not return to a dashboard for an account that
+    // no longer exists.
+    window.location.replace('/');
   };
 
   const reset = (next: boolean) => {

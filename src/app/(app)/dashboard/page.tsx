@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import axios, { AxiosError } from 'axios';
 import { Loader2, RefreshCcw, ShieldCheck, Trash2 } from 'lucide-react';
-import { useSession } from 'next-auth/react';
+import { signOut, useSession } from 'next-auth/react';
 import { MessageCard } from '@/components/message-card';
 import { ShareCard } from '@/components/share-card';
 import { DeleteAccount } from '@/components/delete-account';
@@ -58,8 +58,25 @@ export default function UserDashboard() {
     if (username) setProfileUrl(`${window.location.origin}/u/${username}`);
   }, [username]);
 
+  /**
+   * A 404 from a session-level endpoint means the account behind this session is
+   * gone — deleted here, deleted from another device, or restored away. The JWT is
+   * stateless so it cannot know that, and the middleware keeps treating the holder
+   * as signed in, which is how a dead session ends up stuck on a failing dashboard.
+   * Ending it from here is the only place that can tell.
+   *
+   * Only these two endpoints qualify. A 404 from delete-message or report-message
+   * means the note is gone, not the account.
+   */
+  const endDeadSession = useCallback((error: unknown) => {
+    if ((error as AxiosError)?.response?.status !== 404) return false;
+    signOut({ callbackUrl: '/' });
+    return true;
+  }, []);
+
   const showLoadError = useCallback(
     (error: unknown) => {
+      if (endDeadSession(error)) return;
       const axiosError = error as AxiosError<ApiResponse>;
       toast({
         title: 'Could not load your notes',
@@ -67,7 +84,7 @@ export default function UserDashboard() {
         variant: 'destructive',
       });
     },
-    [toast]
+    [toast, endDeadSession]
   );
 
   // 'initial' shows skeletons; 'visible' dims the current list; 'silent' swaps in place.
@@ -121,6 +138,7 @@ export default function UserDashboard() {
       setRole(data.role ?? DEFAULT_ROLE);
       setAgeConfirmed(data.ageConfirmed ?? true);
     } catch (error) {
+      if (endDeadSession(error)) return;
       const axiosError = error as AxiosError<ApiResponse>;
       toast({
         title: 'Could not load your settings',
@@ -128,7 +146,7 @@ export default function UserDashboard() {
         variant: 'destructive',
       });
     }
-  }, [toast]);
+  }, [toast, endDeadSession]);
 
   useEffect(() => {
     if (!username) return;

@@ -89,7 +89,7 @@ npm run verify:moderation   # TypeScript model vs scikit-learn parity (307 fixtu
 npm run verify:prompts      # every starter prompt is sendable and unblocked
 npm run verify:share        # wa.me link encoding
 npm run verify:baseurl      # origin resolution
-npm run test:e2e            # 85 end-to-end API checks against a running server
+npm run test:e2e            # 86 end-to-end API checks against a running server
 npm run migrate:emails      # report mixed-case emails; add -- --apply to write
 ```
 

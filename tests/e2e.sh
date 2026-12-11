@@ -305,9 +305,17 @@ if [ "$BEFORE" != "0" ] && [ "$LEFT" = "0" ]; then
 else
   FAIL=$((FAIL+1)); printf 'FAIL  %-48s before=%s after=%s\n' "rate-limit buckets keyed to the user go too" "$BEFORE" "$LEFT"
 fi
-# The session cookie outlives the account; every authed route must cope.
-req GET /api/get-messages;                                   check "stale session cannot read an inbox" 404
-req POST /api/delete-account "{\"password\":\"$NEWP\"}";             check "deleting twice is 404" 404
+# The route expires the session cookie, so the session dies with the account even
+# if the browser never signs out. Without this the JWT stays valid, middleware keeps
+# treating the holder as signed in, and /sign-in bounces them to a dashboard that
+# cannot load.
+if grep -q "next-auth.session-token" "$JAR"; then
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s cookie survived the delete\n' "deleting clears the session cookie"
+else
+  PASS=$((PASS+1)); printf 'PASS  %-48s session cookie cleared\n' "deleting clears the session cookie"
+fi
+req GET /api/get-messages;                                   check "the dead session cannot read an inbox" 401
+req POST /api/delete-account "{\"password\":\"$NEWP\"}";             check "deleting twice is refused" 401
 SESSION_JAR=$JAR; JAR=$(mktemp)
 req POST /api/send-message "{\"username\":\"$U\",\"content\":\"$CLEAN\"}"
                                                              check "the public link is dead" 404
