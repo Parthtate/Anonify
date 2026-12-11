@@ -35,19 +35,21 @@ await withEnv(
   ({ baseUrl }) => assert.equal(baseUrl(), 'https://anonify.in')
 );
 
-// Nothing set: undefined for links, fallback only for SEO metadata.
+// Nothing set: undefined for links, fallback for SEO metadata and email images.
 await withEnv({}, ({ baseUrl, siteUrl, emailAssetOrigin }) => {
   assert.equal(baseUrl(), undefined);
   assert.equal(siteUrl(), 'https://anonify.in');
-  assert.equal(emailAssetOrigin(), undefined);
+  assert.equal(emailAssetOrigin(), 'https://anonify.in');
 });
 
 // Local development: the origin is usable for links on this machine, but no inbox
-// can fetch an image from it, so the template draws the lettered mark instead.
+// can fetch an image from it, so email images load from the live site instead. The
+// invariant that matters is that a localhost URL never reaches an inbox.
 for (const local of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost']) {
   await withEnv({ NEXTAUTH_URL: local }, ({ baseUrl, emailAssetOrigin }) => {
     assert.equal(baseUrl(), local);
-    assert.equal(emailAssetOrigin(), undefined, `${local} must not be used as an image origin`);
+    assert.equal(emailAssetOrigin(), 'https://anonify.in', `${local} must not be an image origin`);
+    assert.ok(!/localhost|127\.0\.0\.1/.test(emailAssetOrigin()), 'never a local image origin');
   });
 }
 

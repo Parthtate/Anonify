@@ -145,13 +145,9 @@ export default async function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
       />
+      {/* The header carries only the next action. The repository link lives in the
+          footer, where someone curious will look for it. */}
       <SiteHeader>
-        <Button asChild variant="ghost" size="sm" className={headerGhostClass}>
-          <a href={REPO} target="_blank" rel="noopener noreferrer">
-            <Github className="h-4 w-4 sm:mr-2" aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">GitHub</span>
-          </a>
-        </Button>
         {username ? (
           <Button asChild size="sm" className={headerPrimaryClass}>
             <Link href="/dashboard">Go to your inbox</Link>

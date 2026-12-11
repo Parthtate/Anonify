@@ -5,7 +5,7 @@ import axios, { AxiosError } from 'axios';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { AlertCircle, EyeOff, Loader2, PauseCircle, RefreshCcw, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Loader2, RefreshCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -92,15 +92,14 @@ export function ComposeNote({ username, prompts }: ComposeNoteProps) {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
       <section aria-labelledby="compose-heading">
-        <p className="text-sm font-medium text-olive">Anonymous note</p>
         <h1
           id="compose-heading"
-          className="mt-1 break-words font-display text-3xl font-bold text-stone-900 md:text-4xl"
+          className="break-words font-display text-2xl font-bold text-stone-900 md:text-3xl"
         >
           Write to @{username}
         </h1>
-        <p className="mt-2 max-w-prose text-sm text-stone-600">
-          No sign-in needed. Your name is never attached — @{username} sees only the words.
+        <p className="mt-2 text-sm text-stone-600">
+          No sign-in needed, and your name is never attached.
         </p>
 
         <Form {...form}>
@@ -174,14 +173,14 @@ export function ComposeNote({ username, prompts }: ComposeNoteProps) {
         )}
       </section>
 
-      <aside className="space-y-6">
+      <aside>
         <section
           aria-labelledby="ideas-heading"
           className="rounded-xl border border-leaf bg-white p-5 shadow-sm"
         >
           <div className="flex items-center justify-between gap-3">
             <h2 id="ideas-heading" className="text-base font-semibold text-stone-900">
-              Need a starting point?
+              Steal one of these
             </h2>
             <Button
               variant="ghost"
@@ -212,28 +211,6 @@ export function ComposeNote({ username, prompts }: ComposeNoteProps) {
           </ul>
         </section>
 
-        <section
-          aria-labelledby="how-heading"
-          className="rounded-xl border border-leaf bg-white p-5"
-        >
-          <h2 id="how-heading" className="text-sm font-semibold text-stone-900">
-            How this works
-          </h2>
-          <ul className="mt-3 space-y-3 text-sm text-stone-600">
-            <li className="flex gap-3">
-              <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-olive" aria-hidden="true" />
-              <span>Nothing identifies you — no account, no name, no email.</span>
-            </li>
-            <li className="flex gap-3">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-olive" aria-hidden="true" />
-              <span>Abusive notes are filtered out before delivery.</span>
-            </li>
-            <li className="flex gap-3">
-              <PauseCircle className="mt-0.5 h-4 w-4 shrink-0 text-olive" aria-hidden="true" />
-              <span>@{username} can pause their inbox at any time.</span>
-            </li>
-          </ul>
-        </section>
       </aside>
     </div>
   );

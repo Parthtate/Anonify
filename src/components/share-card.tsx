@@ -26,6 +26,7 @@ const SHARE_TEXT = 'Send me an anonymous note:';
 export function ShareCard({ username, profileUrl, copied, onCopy }: ShareCardProps) {
   const { toast } = useToast();
   const qrRef = useRef<HTMLDivElement>(null);
+  const [showShare, setShowShare] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
 
@@ -71,6 +72,9 @@ export function ShareCard({ username, profileUrl, copied, onCopy }: ShareCardPro
     }
   };
 
+  const rowItemClass =
+    'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-stone-800 transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive';
+
   return (
     <div className="min-w-0 flex-1">
       <h2 id="share-heading" className="text-base font-semibold text-stone-900">
@@ -101,6 +105,21 @@ export function ShareCard({ username, profileUrl, copied, onCopy }: ShareCardPro
             )}
             {copied ? 'Copied' : 'Copy link'}
           </Button>
+
+          {/* One control instead of a row of them. Everything else lives in the
+              panel below, so the card stays quiet until someone wants to share. */}
+          <Button
+            variant="outline"
+            onClick={() => setShowShare((open) => !open)}
+            disabled={!profileUrl}
+            aria-expanded={showShare}
+            aria-controls="share-panel"
+            className="border-leaf bg-white text-stone-700 hover:bg-stone-100 hover:text-stone-900"
+          >
+            <Share2 className="mr-2 h-4 w-4" aria-hidden="true" />
+            Share
+          </Button>
+
           <Button
             asChild
             variant="outline"
@@ -117,91 +136,93 @@ export function ShareCard({ username, profileUrl, copied, onCopy }: ShareCardPro
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        {/* WhatsApp first: it is the most used app in India by a wide margin, and the
-            only major platform that genuinely supports sharing from a web page. */}
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className={cn(
-            'border-leaf bg-white text-stone-700 hover:bg-stone-100 hover:text-stone-900',
-            !profileUrl && 'pointer-events-none opacity-50'
-          )}
+      <div
+        id="share-panel"
+        hidden={!showShare}
+        className="mt-3 rounded-lg border border-leaf bg-stone-50 p-2"
+      >
+        {/* WhatsApp first: the most used app in India by a wide margin, and the only
+            major platform that genuinely supports sharing from a web page. */}
+        <a
+          href={profileUrl ? whatsappShareUrl(profileUrl, SHARE_TEXT) : '#'}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={rowItemClass}
         >
-          <a
-            href={profileUrl ? whatsappShareUrl(profileUrl, SHARE_TEXT) : '#'}
-            target="_blank"
-            rel="noopener noreferrer"
+          <span
+            aria-hidden="true"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-xs font-bold text-white"
           >
-            Share on WhatsApp
-          </a>
-        </Button>
+            W
+          </span>
+          Share on WhatsApp
+        </a>
 
+        {/* Only where an OS share sheet exists. On desktop the rows above and below
+            are the whole story. */}
         {canShare && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleNativeShare}
-            disabled={!profileUrl}
-            className="border-leaf bg-white text-stone-700 hover:bg-stone-100 hover:text-stone-900"
-          >
-            <Share2 className="mr-2 h-4 w-4" aria-hidden="true" />
-            More…
-          </Button>
+          <button type="button" onClick={handleNativeShare} className={rowItemClass}>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-200">
+              <Share2 className="h-3.5 w-3.5 text-stone-700" aria-hidden="true" />
+            </span>
+            More apps…
+          </button>
         )}
 
-        <Button
-          variant="outline"
-          size="sm"
+        <button
+          type="button"
           onClick={() => setShowQr((open) => !open)}
           aria-expanded={showQr}
           aria-controls="qr-panel"
-          className="border-leaf bg-white text-stone-700 hover:bg-stone-100 hover:text-stone-900"
+          className={rowItemClass}
         >
-          <QrCode className="mr-2 h-4 w-4" aria-hidden="true" />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-200">
+            <QrCode className="h-3.5 w-3.5 text-stone-700" aria-hidden="true" />
+          </span>
           {showQr ? 'Hide QR code' : 'QR code'}
-        </Button>
-      </div>
+        </button>
 
-      {/* Kept mounted once opened so the SVG stays available to the download. */}
-      <div
-        id="qr-panel"
-        hidden={!showQr}
-        className="mt-4 rounded-lg border border-leaf bg-stone-50 p-4"
-      >
-        <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-          <div ref={qrRef} className="rounded-md bg-white p-3" aria-hidden="true">
-            {profileUrl && (
-              // level="M" survives a scuff or a fold on a printed card; "L" does not.
-              <QRCode value={profileUrl} size={132} level="M" fgColor="#2B2A26" bgColor="#FFFFFF" />
-            )}
-          </div>
-          <div className="min-w-0 flex-1 text-center sm:text-left">
-            <p className="text-sm font-semibold text-stone-900">
-              Best for printing, or a screen someone else photographs
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-stone-600">
-              On the same phone as your friend, the link is quicker. A QR earns its place on a
-              table card, a poster, or a slide at an event.
-            </p>
-            <Button
-              size="sm"
-              onClick={handleDownload}
-              disabled={!profileUrl || isDownloading}
-              className="mt-3 bg-clay text-white hover:bg-clay-dark"
-            >
-              {isDownloading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+        {/* Kept mounted once opened so the SVG stays available to the download. */}
+        <div id="qr-panel" hidden={!showQr} className="mt-2 rounded-lg bg-white p-4">
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+            <div ref={qrRef} className="rounded-md bg-white p-3" aria-hidden="true">
+              {profileUrl && (
+                // level="M" survives a scuff or a fold on a printed card; "L" does not.
+                <QRCode
+                  value={profileUrl}
+                  size={132}
+                  level="M"
+                  fgColor="#2B2A26"
+                  bgColor="#FFFFFF"
+                />
               )}
-              Download card
-            </Button>
-            <p className="mt-2 text-xs text-stone-500">
-              A square PNG with your name on it — post it to Instagram and add your link with
-              Instagram&apos;s link sticker.
-            </p>
+            </div>
+            <div className="min-w-0 flex-1 text-center sm:text-left">
+              <p className="text-sm font-semibold text-stone-900">
+                Best for printing, or a screen someone else photographs
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                On the same phone as your friend, the link is quicker. A QR earns its place on
+                a table card, a poster, or a slide at an event.
+              </p>
+              <Button
+                size="sm"
+                onClick={handleDownload}
+                disabled={!profileUrl || isDownloading}
+                className="mt-3 bg-clay text-white hover:bg-clay-dark"
+              >
+                {isDownloading ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+                )}
+                Download card
+              </Button>
+              <p className="mt-2 text-xs text-stone-500">
+                A square PNG with your name on it — post it to Instagram and add your link
+                with Instagram&apos;s link sticker.
+              </p>
+            </div>
           </div>
         </div>
       </div>

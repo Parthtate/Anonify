@@ -20,6 +20,7 @@ export const ROLES = [
   'friend',
   'creator',
   'teammate',
+  'other',
 ] as const;
 
 export type Role = (typeof ROLES)[number];
@@ -35,6 +36,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   friend: 'Friends and family',
   creator: 'Creator',
   teammate: 'Team or club',
+  other: 'Someone else',
 };
 
 /** One line of help per role, so the choice is obvious without a manual. */
@@ -46,6 +48,7 @@ export const ROLE_HINTS: Record<Role, string> = {
   friend: 'People who already know you well',
   creator: 'An audience that follows your work',
   teammate: 'A club, a project group, or a sports team',
+  other: 'A mix of people, or none of the above',
 };
 
 const STUDENT = [
@@ -226,6 +229,31 @@ const TEAMMATE = [
   'Are we actually going to do that team trip or not?',
 ];
 
+const OTHER = [
+  "What's something good that happened to you recently?",
+  'You seem like someone worth knowing. What should I ask you?',
+  "What's a small thing that made you smile this week?",
+  'If you could be really good at one thing overnight, what would it be?',
+  "What's something you have changed your mind about?",
+  'You are doing better than you think you are.',
+  "What's the best advice anyone ever gave you?",
+  'What would you do with a completely free day?',
+  "What's something you are looking forward to?",
+  'If you could tell everyone one thing, what would it be?',
+  "What's a thing you wish more people knew about you?",
+  'You handle things more calmly than most people would.',
+  "What's the last thing that genuinely surprised you?",
+  'What do you do when you need to switch off?',
+  "What's something small you are proud of?",
+  'If money were not a factor, what would you spend your time on?',
+  "What's a song, book, or film you would recommend to anyone?",
+  'You are kinder than you need to be, and people notice.',
+  "What's a question nobody ever asks you, but should?",
+  'What is something you have always wanted to try?',
+  "What's the nicest thing a stranger has ever done for you?",
+  'Honestly, how are you doing at the moment?',
+];
+
 export const PROMPTS: Record<Role, readonly string[]> = {
   student: STUDENT,
   employee: EMPLOYEE,
@@ -234,6 +262,7 @@ export const PROMPTS: Record<Role, readonly string[]> = {
   friend: FRIEND,
   creator: CREATOR,
   teammate: TEAMMATE,
+  other: OTHER,
 };
 
 export function isRole(value: unknown): value is Role {

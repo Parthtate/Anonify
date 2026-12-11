@@ -16,8 +16,8 @@ import { BrandMark } from './BrandMark';
 interface PasswordResetEmailProps {
   username: string;
   resetUrl: string;
-  /** Origin the logo is loaded from; omitted locally, where the monogram is drawn. */
-  baseUrl?: string;
+  /** Public origin the logo image loads from. */
+  baseUrl: string;
 }
 
 const paper = '#EEF1E4';

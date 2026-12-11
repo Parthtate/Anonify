@@ -38,12 +38,16 @@ export function siteUrl(): string {
 }
 
 /**
- * The origin a mail client can actually fetch an image from, or undefined when it
- * cannot. A localhost URL resolves on the dev machine but not from anyone's inbox,
- * so email templates draw the lettered mark instead of a blocked image.
+ * The origin an email's images load from. Always a public one: a localhost URL
+ * resolves on the dev machine but not from anyone's inbox, so a locally sent test
+ * email would show a broken image. Falling back to the live site means the logo
+ * renders the same everywhere, including from a dev machine.
+ *
+ * This is images only. A reset *link* must never fall back — see baseUrl().
  */
-export function emailAssetOrigin(): string | undefined {
+export function emailAssetOrigin(): string {
   const origin = baseUrl();
-  if (!origin) return undefined;
-  return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin) ? undefined : origin;
+  const isLocal =
+    !origin || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin);
+  return isLocal ? FALLBACK_ORIGIN : origin;
 }

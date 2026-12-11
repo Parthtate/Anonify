@@ -18,8 +18,8 @@ interface VerificationEmailProps {
   otp: string;
   /** Absolute link to the verify page with the code prefilled. */
   verifyUrl?: string;
-  /** Origin the logo is loaded from; omitted locally, where the monogram is drawn. */
-  baseUrl?: string;
+  /** Public origin the logo image loads from. */
+  baseUrl: string;
 }
 
 // Email clients strip stylesheets, SVG and JS, so everything here is inline, table-safe
