@@ -22,6 +22,7 @@ B=${BASE_URL:-http://localhost:3000}
 U="e2e_$(date +%H%M%S)"
 P="Test@12345"
 NEWP="Fresh@98765"
+CHP="Rotated@24680"
 EMAIL=$(awk -F= '/^E2E_EMAIL=/{print $2}' .env | tr -d '[:space:]')
 EMAIL=${EMAIL:-$(awk -F= '/^BREVO_SENDER_EMAIL=/{print $2}' .env | tr -d '[:space:]')}
 # Signed up with the local part upper-cased on purpose. Emails are stored lowercase
@@ -96,6 +97,19 @@ else
 fi
 req POST /api/sign-up "{\"username\":\"$U\",\"email\":\"tmp_other@example.invalid\",\"password\":\"$P\",\"confirmedAdult\":true}"
                                                                 check "taken username is 400, not 500" 400 "already taken"
+# Same address while the first sign-up is still unverified, but a NEW username: the
+# code is re-issued to the pending account (which keeps its name and password), and
+# the response must say so instead of claiming a registration. A 201 here sent the
+# browser to /verify/<new-name> — "User not found", resend posting the same wrong
+# name — with the email's one-tap link built from the wrong username too (real email).
+req POST /api/sign-up "{\"username\":\"tmp_squat\",\"email\":\"$EMAIL\",\"password\":\"$P\",\"confirmedAdult\":true}"
+                                                                check "pending email with a new username is honest" 409 "waiting to be verified"
+SQUAT=$(dbnode "console.log(await col.findOne({username:'tmp_squat'})?'CREATED':'ABSENT')")
+if [ "$SQUAT" = "ABSENT" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s pending row kept its username\n' "no account created under the new name"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s a tmp_squat row exists\n' "no account created under the new name"
+fi
 OTP=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u?u.verifyCode:'NOUSER')")
 echo "      code from DB: $OTP"
 req POST /api/verify-code "{\"username\":\"$U\",\"code\":\"000000\"}"; check "wrong code rejected" 400 "Incorrect"
@@ -106,7 +120,11 @@ req POST /api/verify-code "{\"username\":\"$U\",\"code\":\"$OTP\"}"
                                                                 check "an expired code is refused" 400 "expired"
 req POST /api/resend-code '{}';                                 check "resend needs a username" 400
 req POST /api/resend-code '{"username":{"$ne":null}}';           check "resend rejects an operator" 400
-req POST /api/resend-code '{"username":"no_such_user_zz"}';       check "resend does not leak existence" 200 "on its way"
+# Existence of a username is public (/u/<name>, check-username-unique), so a
+# missing name is answered honestly instead of "on its way" into the void. What
+# stays hidden is verification STATUS: an existing account answers identically
+# whether or not it is verified (see "resend is a no-op once verified" below).
+req POST /api/resend-code '{"username":"no_such_user_zz"}';       check "resend for a missing name says so" 404 "No account"
 req POST /api/resend-code "{\"username\":\"$U\"}"
                                                                 check "resend issues a new code (real email)" 200 "on its way"
 OTP2=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u?u.verifyCode:'NOUSER')")
@@ -294,8 +312,22 @@ req POST /api/reset-password "{\"token\":\"$TOKEN\",\"password\":\"$NEWP\",\"con
                                                               check "token cannot be reused" 400 "invalid or has expired"
 JAR=$(mktemp); req GET /api/auth/csrf
 CSRF=$(printf '%s' "$BODY" | sed -E 's/.*"csrfToken":"([^"]+)".*/\1/')
+req POST /api/change-password "{\"currentPassword\":\"$NEWP\",\"password\":\"$CHP\",\"confirmPassword\":\"$CHP\"}"
+                                       check "change-password needs auth" 401
 signin "$U" "$P";                      check "old password no longer works" ERR "not%20right"
 signin "$U" "$NEWP";                   check "new password works" 200
+
+echo "--- change password (from dashboard settings) ---"
+req POST /api/change-password "{\"currentPassword\":\"wrongpassword\",\"password\":\"$CHP\",\"confirmPassword\":\"$CHP\"}"
+                                       check "wrong current password refuses" 400 "not right"
+req POST /api/change-password "{\"currentPassword\":\"$NEWP\",\"password\":\"short\",\"confirmPassword\":\"short\"}"
+                                       check "short new password rejected" 400
+req POST /api/change-password "{\"currentPassword\":\"$NEWP\",\"password\":\"$CHP\",\"confirmPassword\":\"nomatch\"}"
+                                       check "mismatched new passwords rejected" 400 "must match"
+req POST /api/change-password "{\"currentPassword\":\"$NEWP\",\"password\":\"$CHP\",\"confirmPassword\":\"$CHP\"}"
+                                       check "right current password changes it" 200 "changed"
+signin "$U" "$NEWP";                   check "replaced password no longer works" ERR "not%20right"
+signin "$U" "$CHP";                    check "changed password signs in" 200
 
 echo "--- rate limiting (runs last: it consumes this IP's budget) ---"
 JAR=$(mktemp)
@@ -318,7 +350,7 @@ echo "--- account deletion (runs last: it destroys the test account) ---"
 JAR=$(mktemp); req GET /api/auth/csrf
 CSRF=$(printf '%s' "$BODY" | sed -E 's/.*"csrfToken":"([^"]+)".*/\1/')
 req POST /api/delete-account '{"password":"x"}'; check "deletion needs auth" 401
-signin "$U" "$NEWP" >/dev/null
+signin "$U" "$CHP" >/dev/null
 # One bucket per prefix, so the email-keyed ones - the only keys that contain regex
 # metacharacters - are actually exercised. send:to: alone proves nothing about
 # escaping, because a username cannot contain a metacharacter.
@@ -338,7 +370,7 @@ fi
 # Keep a live cookie: the delete response expires it, so without this copy the
 # stale-session paths below cannot be reached by the suite at all.
 cp "$JAR" "$JAR.stale"
-req POST /api/delete-account "{\"password\":\"$NEWP\"}";             check "correct password deletes" 200 "gone"
+req POST /api/delete-account "{\"password\":\"$CHP\"}";             check "correct password deletes" 200 "gone"
 AFTER=$(dbnode "console.log(await col.findOne({username:process.argv[1]})?'ALIVE':'GONE')")
 if [ "$AFTER" = "GONE" ]; then
   PASS=$((PASS+1)); printf 'PASS  %-48s user document removed\n' "account is gone from the database"
@@ -364,13 +396,13 @@ else
   PASS=$((PASS+1)); printf 'PASS  %-48s session cookie cleared\n' "deleting clears the session cookie"
 fi
 req GET /api/get-messages;                                   check "the dead session cannot read an inbox" 401
-req POST /api/delete-account "{\"password\":\"$NEWP\"}";             check "deleting twice is refused" 401
+req POST /api/delete-account "{\"password\":\"$CHP\"}";             check "deleting twice is refused" 401
 # The stale-cookie paths: a retry after a lost response, and a second tab that
 # lost the race. Both must answer 404 AND expire the cookie, or they recreate the
 # stranded state the route exists to prevent: no account, a live session.
 SESSION_JAR=$JAR; JAR="$SESSION_JAR.stale"
 req GET /api/get-messages;                                   check "a stale session reads no inbox" 404
-req POST /api/delete-account "{\"password\":\"$NEWP\"}"
+req POST /api/delete-account "{\"password\":\"$CHP\"}"
                                                              check "a stale session deleting again is 404" 404
 if grep -q "next-auth.session-token" "$JAR"; then
   FAIL=$((FAIL+1)); printf 'FAIL  %-48s stale cookie survived\n' "the 404 path kills the session too"

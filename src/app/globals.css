@@ -86,3 +86,19 @@
 
 /* No bare element selectors here: a global `nav { background: … }` rule previously
    leaked onto every <nav> in the app. Header styling lives in SiteHeader. */
+@layer components {
+  /* The compose box writes like ruled note paper: one rule per text line, and
+     background-attachment: local makes the rules scroll with what is written. */
+  .note-paper {
+    line-height: 1.75rem;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(1.75rem - 1px),
+      rgba(81, 96, 46, 0.14) calc(1.75rem - 1px),
+      rgba(81, 96, 46, 0.14) 1.75rem
+    );
+    background-attachment: local;
+    background-position: 0 0.75rem;
+  }
+}

@@ -38,5 +38,6 @@ export function accountRateLimitKeys(account: {
     `send:to:${username}`, // send-message/route.ts, verbatim
     `report:${userId}`, // report-message/route.ts
     `deleteaccount:${userId}`, // delete-account/route.ts
+    `changepw:${userId}`, // change-password/route.ts
   ];
 }

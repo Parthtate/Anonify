@@ -38,7 +38,7 @@ export function MessageCard({ message, onMessageDelete }: MessageCardProps) {
   const handleDeleteConfirm = async () => {
     try {
       await axios.delete<ApiResponse>(`/api/delete-message/${message._id}`);
-      onMessageDelete(message._id);
+      onMessageDelete(String(message._id));
       toast({ title: 'Note deleted' });
     } catch (error) {
       const axiosError = error as AxiosError<ApiResponse>;
@@ -55,7 +55,7 @@ export function MessageCard({ message, onMessageDelete }: MessageCardProps) {
     setIsReporting(true);
     try {
       await axios.post<ApiResponse>(`/api/report-message/${message._id}`);
-      onMessageDelete(message._id);
+      onMessageDelete(String(message._id));
       toast({
         title: 'Reported and removed',
         description: 'Thanks — it helps the filter catch this next time.',

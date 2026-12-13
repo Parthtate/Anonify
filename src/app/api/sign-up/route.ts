@@ -123,11 +123,33 @@ export async function POST(request: Request) {
       throw error;
     }
 
-    const emailResponse = await sendVerificationEmail(email, username, verifyCode);
+    // The username the code actually lives on. On the re-issue path that is the
+    // pending account's original name, and the email's one-tap link must carry it:
+    // building the link from the just-typed username pointed at /verify/<name>
+    // for an account that does not exist, so the code could never be entered.
+    const codeUsername = existingByEmail?.username ?? username;
+
+    const emailResponse = await sendVerificationEmail(email, codeUsername, verifyCode);
     if (!emailResponse.success) {
       return Response.json(
         { success: false, message: emailResponse.message },
         { status: 500 }
+      );
+    }
+
+    if (codeUsername !== username) {
+      // Nothing was registered under the typed username, and saying otherwise sent
+      // the browser to /verify/<typed-name> — "User not found", and a resend button
+      // that posts the same wrong name: a dead end. The real username stays out of
+      // this response — it goes only to the account's own inbox — because anyone
+      // who knows an email address must not be able to learn the username behind it.
+      return Response.json(
+        {
+          success: false,
+          message:
+            'This email already has an inbox waiting to be verified. We just sent it a fresh code — open the link in that email to finish.',
+        },
+        { status: 409 }
       );
     }
 

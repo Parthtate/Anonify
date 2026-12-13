@@ -193,7 +193,7 @@ export default function SignUpForm() {
                     {...field}
                   />
                 </FormControl>
-                <p className="text-xs text-stone-500">At least 6 characters.</p>
+                <p className="text-xs text-stone-500">At least 8 characters.</p>
                 <FormMessage />
               </FormItem>
             )}

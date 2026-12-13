@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import axios, { AxiosError } from 'axios';
-import { Loader2, RefreshCcw, ShieldCheck, Trash2 } from 'lucide-react';
+import { Loader2, RefreshCcw, Settings, ShieldCheck, Trash2 } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
 import { MessageCard } from '@/components/message-card';
 import { ShareCard } from '@/components/share-card';
-import { DeleteAccount } from '@/components/delete-account';
+import { SettingsDrawer } from '@/components/settings-drawer';
 import { DEFAULT_ROLE, ROLES, ROLE_HINTS, ROLE_LABELS, type Role } from '@/lib/prompts';
 import {
   AlertDialog,
@@ -52,6 +52,7 @@ export default function UserDashboard() {
   const [isConfirmingAge, setIsConfirmingAge] = useState(false);
   const [isSavingRole, setIsSavingRole] = useState(false);
   const [profileUrl, setProfileUrl] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -262,7 +263,7 @@ export default function UserDashboard() {
   };
 
   const handleDeleteMessage = (messageId: string) => {
-    const remaining = messages.filter((m) => m._id !== messageId);
+    const remaining = messages.filter((m) => String(m._id) !== messageId);
     setMessages(remaining);
     setTotal((current) => Math.max(0, current - 1));
     // Every visible note was deleted but older ones exist: bring the next batch forward.
@@ -343,6 +344,15 @@ export default function UserDashboard() {
             <p className="mt-2 text-sm text-stone-600">{summary}</p>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Settings"
+              className="border-leaf bg-white text-stone-700 hover:bg-stone-100 hover:text-stone-900"
+            >
+              <Settings className="h-4 w-4" aria-hidden="true" />
+            </Button>
             <Button
               variant="outline"
               onClick={() => fetchLatest('visible')}
@@ -493,7 +503,7 @@ export default function UserDashboard() {
               >
                 {messages.map((message, index) => (
                   <li
-                    key={message._id}
+                    key={String(message._id)}
                     className="animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 motion-reduce:animate-none"
                     style={{ animationDelay: `${Math.min(index % BATCH_SIZE, 8) * 40}ms` }}
                   >
@@ -532,7 +542,15 @@ export default function UserDashboard() {
           )}
         </section>
 
-        <DeleteAccount username={username} />
+        <SettingsDrawer
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          username={username}
+          email={session?.user?.email}
+          profileUrl={profileUrl}
+          copied={copied}
+          onCopy={copyLink}
+        />
       </div>
     </main>
   );

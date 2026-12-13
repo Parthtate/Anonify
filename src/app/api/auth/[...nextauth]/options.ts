@@ -53,6 +53,13 @@ export const authOptions: NextAuthOptions = {
         // form cannot be used to discover which usernames or emails are registered.
         const genericFailure = 'That username or password is not right.';
         if (!user) throw new Error(genericFailure);
+        // Password before verification status: answering "verify your email first"
+        // to any password would tell anyone probing an identifier that an
+        // unverified account exists. Only the account's owner — someone who knows
+        // the password — learns that.
+        if (!(await bcrypt.compare(password, user.password))) {
+          throw new Error(genericFailure);
+        }
         if (!user.isVerified) {
           // Names the recovery without naming the account: the verify page can
           // issue a fresh code, but its URL carries the username, and the
@@ -60,9 +67,6 @@ export const authOptions: NextAuthOptions = {
           throw new Error(
             'Please verify your email first. Open the link in your sign-up email — you can send yourself a new code from there.'
           );
-        }
-        if (!(await bcrypt.compare(password, user.password))) {
-          throw new Error(genericFailure);
         }
         return user;
       },
