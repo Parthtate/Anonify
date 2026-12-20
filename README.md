@@ -12,6 +12,8 @@ invites abuse. Anonify keeps the first and filters the second.
 
 ## 📽️ Demo
 
+![A note typed on the send page passes through the filter at 3% likely offensive and lands in the inbox; a cruel note is stopped at 100% and stamped Never delivered.](docs/anonify-launch.gif)
+
 https://github.com/user-attachments/assets/f4e9b7c4-548e-46cd-bec1-ebc3a68d2370
 
 ---
