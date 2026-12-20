@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[
+  {"id":"handle","type":"string","label":"Inbox name (demo)","default":"riya"},
+  {"id":"headline","type":"string","label":"End headline","default":"Find out what people really think."},
+  {"id":"url","type":"string","label":"End link","default":"anonify.in"},
+  {"id":"endHold","type":"number","label":"End hold (s)","default":2.2,"min":1.5,"max":8,"step":0.1,"group":"Rhythm"}
+]'>
+<head>
+<meta charset="utf-8">
+<title>Anonify · Through the filter</title>
+<script type="application/json" id="om-beats">{"version":1,"src":"assets/music/warm-luminance.mp3","name":"Warm Luminance","start":0,"bpm":121,"confidence":0.672,"usable":true,"looped":false,"arranged":true,"arrange":{"score":3.568,"pickup":0,"steps":[[0,0],[2.488,1],[4.471,2],[6.455,3],[8.438,4],[10.419,102],[12.403,103],[14.386,104],[16.37,105],[18.353,106]],"joins":[[10.419,4,102,0.907]],"ending":{"kind":"natural","type":"cadence","bar":102,"bars":5,"chord":"F#","tonic":false,"landing":14.386,"finalChord":18.353,"finalChordName":"F#m","accentBar":104,"musicEnds":20.515,"slack":0.038,"fromFilm":10.419,"decaySec":4.145}},"duration":20.553,"beats":[0.504,1,1.496,1.992,2.488,2.984,3.479,3.975,4.471,4.967,5.463,5.959,6.455,6.95,7.446,7.942,8.438,8.934,9.43,9.926,10.419,10.915,11.411,11.907,12.403,12.899,13.394,13.89,14.386,14.882,15.378,15.874,16.37,16.865,17.361,17.857,18.353,18.849,19.345,19.841,20.336],"downbeats":[0.504,2.488,4.471,6.455,8.438,10.419,12.403,14.386,16.37,18.353,20.336],"sections":[{"start":0,"end":2.488,"energy":0.256},{"start":2.488,"end":10.419,"energy":0.791},{"start":10.419,"end":14.386,"energy":0.888},{"start":14.386,"end":18.353,"energy":0.306},{"start":18.353,"end":20.515,"energy":0.138}],"drops":[]}</script>
+<script src="vendor/gsap.min.js"></script>
+<style id="om-fonts">
+@font-face { font-family: "Playfair Display"; src: url("assets/fonts/PlayfairDisplay-400.woff2") format("woff2"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "Playfair Display"; src: url("assets/fonts/PlayfairDisplay-700.woff") format("woff"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "Inter"; src: url("assets/fonts/Inter-var.woff") format("woff"); font-weight: 100 900; font-style: normal; }
+</style>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #EEF1E4; }
+  * { box-sizing: border-box; }
+  #film { position: relative; overflow: hidden; color: #1C1917; font-family: "Inter", sans-serif;
+    background: radial-gradient(120% 80% at 50% 30%, #FFFFFF 0%, #FAFAF9 38%, #E6EBD6 100%); }
+  #tint { position: absolute; inset: 0; opacity: 0; background: radial-gradient(90% 70% at 50% 45%, rgba(188,108,37,.10) 0%, rgba(188,108,37,.50) 100%); }
+  #world { position: absolute; left: 0; top: 0; width: 1px; height: 1px; }
+  #world, #world > * { transform-style: preserve-3d; }
+  .ico { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* the floor: a sage pool of light, the route drawn on it, a soft shadow under each station */
+  #floor { position: absolute; left: -2600px; top: -1040px; width: 7200px; height: 4000px;
+    background: radial-gradient(closest-side, rgba(179,193,134,.42), rgba(179,193,134,.16) 55%, rgba(179,193,134,0) 100%); }
+  #floor .route { position: absolute; left: 2835px; top: 1996px; width: 1700px; height: 8px;
+    background: repeating-linear-gradient(90deg, rgba(81,96,46,.5) 0 8px, transparent 8px 30px); border-radius: 4px; }
+  #floor .sh { position: absolute; top: 1900px; height: 200px; border-radius: 50%; background: radial-gradient(closest-side, rgba(40,46,20,.30), rgba(40,46,20,0)); }
+
+  .panel { position: absolute; border-radius: 26px; overflow: hidden; background: #FAFAF9; border: 1px solid #D5DCBC;
+    box-shadow: 0 60px 110px rgba(40,46,20,.22), 0 10px 26px rgba(40,46,20,.10); }
+  .bar { height: 62px; background: #51602E; display: flex; align-items: center; gap: 12px; padding: 0 24px; }
+  .bar img { width: 24px; height: 24px; filter: brightness(0) invert(1); opacity: .95; }
+  .bar b { font-family: "Playfair Display"; font-weight: 700; font-size: 22px; letter-spacing: .04em; color: #EEF1E4; }
+  .bar .right { margin-left: auto; font-size: 15px; color: rgba(238,241,228,.9); }
+
+  /* ---- the send page (compose-note.tsx at phone width: Send full width, filter line under it) ---- */
+  #send { left: 0; top: 0; width: 470px; height: 880px; }
+  .chrome { height: 70px; background: #F5F5F4; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid #E7E5E4; }
+  .url { flex: 1; height: 44px; border-radius: 22px; background: #fff; border: 1px solid #E7E5E4; display: flex; align-items: center; gap: 9px;
+    padding: 0 16px; font-size: 19px; color: #57534E; }
+  .url b { font-weight: 600; color: #1C1917; }
+  .url .ico { font-size: 16px; color: #78716C; }
+  .sbody { padding: 26px 24px; }
+  .who { display: flex; align-items: center; gap: 16px; height: 84px; }
+  .seal { width: 62px; height: 62px; border-radius: 50%; background: #51602E; color: #EEF1E4; display: grid; place-items: center; flex: none;
+    font-family: "Playfair Display"; font-weight: 700; font-size: 30px; transform: rotate(-6deg);
+    box-shadow: 0 3px 0 rgba(43,42,38,.28), 0 0 0 2px #FAFAF9, 0 0 0 4px rgba(179,193,134,.8); }
+  .who h1 { margin: 0; font-family: "Playfair Display"; font-weight: 700; font-size: 33px; line-height: 1.1; color: #1C1917; }
+  .who p { margin: 6px 0 0; font-size: 14px; line-height: 1.35; color: #57534E; }
+  .card { position: relative; margin-top: 22px; background: #fff; border: 1px solid #D5DCBC; border-radius: 16px; padding: 20px; height: 470px; }
+  .lbl { height: 20px; line-height: 20px; font-size: 15px; font-weight: 600; color: #1C1917; }
+  .paper { margin-top: 10px; height: 250px; border: 1px solid #D5DCBC; border-radius: 9px; padding: 12px 16px;
+    font-family: "Playfair Display"; font-size: 25px; line-height: 32px; color: #292524; background-color: #FDFCF6;
+    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(81,96,46,.14) 31px, rgba(81,96,46,.14) 32px);
+    background-position: 0 12px; }
+  .caret { display: inline-block; width: 2px; height: 26px; background: #51602E; vertical-align: -4px; margin-left: 2px; }
+  .count { margin-top: 8px; height: 20px; display: flex; justify-content: flex-end; align-items: center; gap: 5px; font-size: 14px; font-weight: 500; color: #78716C; font-variant-numeric: tabular-nums; }
+  .count.ready { color: #51602E; }
+  .send { margin-top: 16px; height: 52px; border-radius: 9px; background: #BC6C25; color: #fff; display: grid; place-items: center; font-size: 18px; font-weight: 600; }
+  .fline { margin: 12px 0 0; display: flex; gap: 7px; align-items: center; font-size: 13.5px; color: #78716C; }
+  .fline .ico { color: #657B3D; font-size: 16px; }
+  .sent { position: absolute; inset: 0; border-radius: 16px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 30px; opacity: 0; }
+  .sent .stampS { padding: 6px 22px; border: 4px double #BC6C25; color: #BC6C25; border-radius: 4px; font-family: "Playfair Display"; font-weight: 700;
+    font-size: 30px; letter-spacing: .3em; text-transform: uppercase; transform: rotate(-6deg); }
+  .sent h2 { margin: 26px 0 0; font-family: "Playfair Display"; font-weight: 700; font-size: 28px; color: #1C1917; }
+  .sent p { margin: 10px 0 0; font-size: 15px; line-height: 1.5; color: #57534E; }
+  .cursor { position: absolute; width: 46px; height: 46px; filter: drop-shadow(0 8px 10px rgba(0,0,0,.3)); }
+
+  /* ---- the filter: sage glass across the route, a scan line when a note passes ---- */
+  #pane { position: absolute; left: 900px; top: 60px; width: 700px; height: 800px; border-radius: 30px; border: 3px solid rgba(81,96,46,.6); overflow: hidden;
+    background: repeating-linear-gradient(90deg, rgba(81,96,46,.10) 0 1px, transparent 1px 26px),
+                repeating-linear-gradient(0deg, rgba(81,96,46,.10) 0 1px, transparent 1px 26px),
+                linear-gradient(180deg, rgba(179,193,134,.46), rgba(179,193,134,.18));
+    box-shadow: 0 0 80px rgba(179,193,134,.6); }
+  #pane .glow, #pane .flash { position: absolute; inset: 0; opacity: 0; }
+  #pane .glow { background: radial-gradient(closest-side, rgba(255,255,255,.9), rgba(179,193,134,0)); }
+  #pane .flash { background: rgba(188,108,37,.35); box-shadow: inset 0 0 0 8px #BC6C25; }
+  #pane .scan { position: absolute; left: 0; right: 0; top: -40px; height: 40px; opacity: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.95) 92%, #657B3D 92%, #657B3D 100%); }
+
+  /* ---- the inbox (dashboard + message-card.tsx) ---- */
+  #inbox { left: 1600px; top: 20px; width: 660px; height: 870px; }
+  .ibody { padding: 24px 26px; }
+  .ibody .at { height: 20px; line-height: 20px; font-size: 16px; font-weight: 500; color: #51602E; }
+  .ibody h2 { margin: 4px 0 0; height: 48px; line-height: 48px; font-family: "Playfair Display"; font-weight: 700; font-size: 38px; color: #1C1917; }
+  .sum { position: relative; margin-top: 6px; height: 20px; font-size: 15px; color: #57534E; }
+  .sum span { position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap; }
+  .grid { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .slot { height: 196px; border-radius: 14px; }
+  .msg { position: absolute; width: 297px; height: 196px; background: #fff; border: 1px solid #D5DCBC; border-radius: 14px; padding: 18px;
+    display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 14px 30px rgba(40,46,20,.14); }
+  .msg p { margin: 0; font-family: "Playfair Display"; font-size: 23px; line-height: 1.36; color: #292524; }
+  .msg footer { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: #78716C; }
+  .msg footer .icons { display: flex; gap: 12px; color: #A8A29E; font-size: 15px; }
+  .msg.blocked p .ln { position: relative; display: inline-block; }
+  .msg.blocked p .st { position: absolute; left: -2px; right: -2px; top: 54%; height: 3px; background: #BC6C25; transform-origin: 0 50%; transform: scaleX(0); }
+  .bstamp { position: absolute; left: 50%; bottom: 20px; padding: 5px 14px; border: 4px double #BC6C25; color: #BC6C25; background: rgba(255,255,255,.8);
+    font-family: "Playfair Display"; font-weight: 700; font-size: 25px; letter-spacing: .18em; text-transform: uppercase; white-space: nowrap; opacity: 0; }
+
+  /* ---- the verdict: one label, one place, for every note ---- */
+  #hud { position: absolute; left: 50%; width: 860px; margin-left: -430px; padding: 26px 36px 30px; border-radius: 30px; background: #fff;
+    border: 3px solid #D5DCBC; box-shadow: 0 30px 60px rgba(40,46,20,.22); opacity: 0; }
+  #hud .hrow { display: flex; align-items: center; gap: 14px; height: 48px; font-size: 30px; font-weight: 700; color: #51602E; white-space: nowrap; }
+  #hud .hrow .ico { font-size: 36px; }
+  #hud #hnum { font-weight: 500; color: #44403C; font-variant-numeric: tabular-nums; }
+  #hud .meter { position: relative; margin-top: 20px; height: 16px; border-radius: 8px; background: #EEF1E4; }
+  #hud .meter i { position: absolute; inset: 0; border-radius: 8px; background: #51602E; transform-origin: 0 50%; transform: scaleX(0); }
+  #hud .meter em { position: absolute; left: 70%; top: -7px; width: 4px; height: 30px; border-radius: 2px; background: #1C1917; opacity: .55; }
+  #hud.bad { border-color: #BC6C25; }
+  #hud.bad .hrow { color: #9E5A20; }
+  #hud.bad .meter i { background: #BC6C25; }
+
+  .word { position: absolute; font-family: "Playfair Display"; font-weight: 700; font-size: 170px; line-height: 1; letter-spacing: -.01em; color: #1C1917; white-space: nowrap; opacity: 0;
+    text-shadow: 0 0 28px rgba(250,250,249,.95), 0 0 70px rgba(250,250,249,.85); }
+  .word i { font-style: normal; color: #657B3D; }
+
+  #endframe { position: absolute; background: #51602E; color: #EEF1E4; overflow: hidden; }
+  #endframe .lightA { position: absolute; inset: 0; background: radial-gradient(85% 65% at 30% 25%, rgba(255,255,255,.10), rgba(255,255,255,0) 70%); }
+  .mark { position: absolute; left: 10%; display: flex; align-items: center; gap: 18px; }
+  .mark img { width: 44px; height: 44px; filter: brightness(0) invert(1); opacity: .95; }
+  .mark b { font-family: "Playfair Display"; font-weight: 700; font-size: 46px; letter-spacing: .12em; }
+  .headline { position: absolute; left: 10%; width: 82%; font-family: "Playfair Display"; font-weight: 700; font-size: 96px; line-height: 1.06; letter-spacing: -.01em; }
+  .headline span { display: inline-block; }
+  .cta { position: absolute; left: 10%; height: 84px; padding: 0 40px; border-radius: 14px; background: #BC6C25; color: #fff;
+    display: flex; align-items: center; font-size: 40px; font-weight: 600; letter-spacing: .01em; box-shadow: 0 18px 36px rgba(0,0,0,.25); }
+</style>
+</head>
+<body>
+<div id="film" data-composition-id="film" data-width="1080" data-height="1080" style="width:1080px;height:1080px">
+  <audio id="om-sound" src="assets/sound.wav" data-start="0" data-duration="20.553" data-track-index="8" data-volume="1"></audio>
+  <div id="tint"></div>
+  <div id="world">
+    <div id="floor"><div class="route"></div><div class="sh" style="left:2435px;width:800px"></div><div class="sh" style="left:3500px;width:700px"></div><div class="sh" style="left:4030px;width:1000px"></div></div>
+
+    <div class="panel" id="send" data-om-id="send-page">
+      <div class="chrome"><div class="url" data-om-id="url"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>anonify.in/u/<b data-var-text="handle">riya</b></span></div></div>
+      <div class="bar"><img src="materials/logo-32.png" alt=""><b>ANONIFY</b></div>
+      <div class="sbody">
+        <div class="who"><div class="seal" id="seal">R</div><div><h1>Write to @<span data-var-text="handle">riya</span></h1><p>No sign-in needed, and your name is never attached.</p></div></div>
+        <div class="card" id="card">
+          <div class="lbl">Your note</div>
+          <div class="paper" id="paper" data-om-id="note-field"><span id="typed"></span><span class="caret" id="caret"></span></div>
+          <div class="count" id="count"><svg class="ico" id="chk" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span id="countText">0 / 300</span></div>
+          <div class="send" id="sendBtn" data-om-id="send-button">Send</div>
+          <p class="fline"><svg class="ico" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Notes are filtered for abuse before delivery.</p>
+          <div class="sent" id="sent" data-om-id="sent">
+            <div class="stampS" id="stampS">Sent</div>
+            <h2>On its way to @<span data-var-text="handle">riya</span></h2>
+            <p>It lands in their inbox with no name attached. Only they will read it.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <svg class="cursor" id="cursor" viewBox="0 0 24 24" data-om-id="cursor" data-layout-allow-occlusion><path fill="#1C1917" stroke="#fff" stroke-width="1.3" stroke-linejoin="round" d="M5 3l14 8-6 1.5L10 19z"/></svg>
+
+    <div id="pane" data-om-id="filter" data-layout-allow-occlusion><div class="glow" id="glow"></div><div class="flash" id="flash"></div><div class="scan" id="scan"></div></div>
+
+    <div class="panel" id="inbox" data-om-id="inbox">
+      <div class="bar"><img src="materials/logo-32.png" alt=""><b>ANONIFY</b><span class="right">Sign out</span></div>
+      <div class="ibody">
+        <div class="at">@<span data-var-text="handle">riya</span></div>
+        <h2>Your inbox</h2>
+        <div class="sum" id="sum"></div>
+        <div class="grid"><div class="slot" id="s1"></div><div class="slot" id="s2"></div><div class="slot" id="s3"></div><div class="slot" id="s4"></div><div class="slot" id="s5"></div><div class="slot" id="s6"></div></div>
+      </div>
+    </div>
+
+    <div id="notes"></div>
+
+    <div class="msg blocked" id="nb" data-om-id="note-blocked" data-layout-allow-occlusion><p><span class="ln">you are so stupid,<i class="st"></i></span><br><span class="ln">nobody likes you<i class="st"></i></span></p><footer><span></span></footer><div class="bstamp" id="bstamp">Never delivered</div></div>
+
+    <div class="word" id="w1" data-om-id="word-anonymity">Anonymity<i>.</i></div>
+    <div class="word" id="w2" data-om-id="word-honesty">Honesty<i>.</i></div>
+    <div class="word" id="w3" data-om-id="word-freedom">Freedom<i>.</i></div>
+
+    <div id="endframe" data-om-id="end-card">
+      <div class="lightA"></div>
+      <div class="mark" id="mark"><img src="materials/logo-32.png" alt=""><b>ANONIFY</b></div>
+      <div class="headline" id="headline" data-om-var="headline" data-om-id="headline"></div>
+      <div class="cta" id="cta" data-om-id="cta"><span data-var-text="url">anonify.in</span></div>
+    </div>
+  </div>
+
+  <div id="hud" data-om-id="verdict" data-layout-allow-occlusion>
+    <div class="hrow"><svg class="ico" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg><b id="hlabel"></b><span id="hnum"></span></div>
+    <div class="meter"><i id="hfill"></i><em></em></div>
+  </div>
+</div>
+
+<script src="vendor/om.js"></script>
+<script>
+const V = OM.vars();
+// film bar lines (0.51 + n × 1.983 s): bar 2 = 4.47 s (burst), bar 6 = 12.40 s (peak), bar 9 = 18.35 s (landing), bar 4 + 1 beat to bar 5 (the stop)
+OM.music({ src: 'assets/music/warm-luminance.mp3', name: 'Warm Luminance', bpm: 121,
+  burst: 4.47, peak: 12.40, landing: 18.35, stop: [8.94, 10.42], energy: { link: 0.5, blocked: 0.2 } });
+const B = OM.beat(1) - OM.beat(0);
+const bar = (n) => OM.downbeat(n);
+const T = { click: bar(1) - B, send: bar(1), land1: bar(2), burst: bar(2), blocked: bar(3), hit: bar(3) + 2 * B,
+  stamp: bar(4), inbox: bar(5), words: bar(6), end: bar(8), cta: bar(9) };
+const DUR = T.cta + V.endHold;
+const NOTE = 'You explain things better than our professor does.';
+const film = document.getElementById('film');
+const FW = Number(film.dataset.width), FH = Number(film.dataset.height), PORT = FH > FW;
+const K = PORT ? 1.72 : 1;                       // a tall frame is narrower for the same distance: stand further back
+const half = (t) => (Math.floor(t * 30) + 0.5) / 30;   // cuts sit half a frame in
+
+// ---------- the notes: text and the app's own score (tools/score-notes.mts) ----------
+const NOTES = [
+  ['You explain things better than our professor does.', 3],
+  ['Your laugh is unreasonably loud and I love it.', 14],
+  ["You're the reason I started running again. Thank you.", 1],
+  ['Tell your mum her samosas genuinely changed my life.', 26],
+  ["I've had a crush on you since first year. That's all. Bye.", 14],
+  ['Your notes saved me before the last exam. Genuinely, thank you.', 1],
+];
+const ICONS = '<span class="icons"><svg class="ico" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg><svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>';
+const notesBox = document.getElementById('notes');
+NOTES.forEach(([text], i) => {
+  const el = document.createElement('div');
+  el.className = 'msg'; el.id = 'n' + (i + 1); el.dataset.omId = 'note-' + (i + 1); el.setAttribute('data-layout-allow-occlusion', '');
+  const p = document.createElement('p'); p.textContent = text; el.appendChild(p);
+  el.insertAdjacentHTML('beforeend', '<footer><span>A few seconds ago</span>' + ICONS + '</footer>');
+  document.getElementById('world').insertBefore(el, notesBox);
+});
+const sumBox = document.getElementById('sum');
+['No notes yet', '1 note · newest first', ...[2, 3, 4, 5, 6].map((n) => n + ' notes · newest first')].forEach((s) => { const e = document.createElement('span'); e.textContent = s; sumBox.appendChild(e); });
+
+document.getElementById('seal').textContent = (V.handle || 'r')[0].toUpperCase();
+const hl = document.getElementById('headline');
+V.headline.split(' ').forEach((w, i) => { if (i) hl.append(' '); const s = document.createElement('span'); s.textContent = w; hl.appendChild(s); });
+
+// frame-shaped pieces: the verdict label and the end card
+const hud = document.getElementById('hud');
+hud.style.bottom = (PORT ? 330 : 64) + 'px';
+const ef = document.getElementById('endframe');
+Object.assign(ef.style, { left: (-2800 - FW) + 'px', top: (430 - FH / 2) + 'px', width: FW + 'px', height: FH + 'px' });
+document.getElementById('mark').style.top = (PORT ? 0.30 : 0.23) * FH + 'px';
+hl.style.top = (PORT ? 0.36 : 0.335) * FH + 'px';
+document.getElementById('cta').style.top = (PORT ? 0.36 * FH + 470 : 0.665 * FH) + 'px';
+
+// world positions from layout (offsets ignore transforms: the same on every seek)
+const pos = (el) => { let x = 0, y = 0; for (let e = el; e && e.id !== 'world'; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return { x, y }; };
+const slot = (id) => pos(document.getElementById(id));
+const paper = pos(document.getElementById('paper'));
+const btn = pos(document.getElementById('sendBtn'));
+const PANE_X = 1250, PANE_H = 800;
+const place = (id, x, y) => { const el = document.getElementById(id); el.style.left = x + 'px'; el.style.top = y + 'px'; return el; };
+
+const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
+gsap.set('#pane', { rotationY: 90 });
+gsap.set('#floor', { rotationX: 90 });            // lies flat at y = 960, under every station
+
+// ---------- camera: every pose through C(), so the tall frame stands further back ----------
+const cam = OM.space('#world', { fov: 38 });
+const C = (at, p, duration, ease) => cam.to(tl, at, Object.assign({ roll: 0 }, p, { distance: p.distance * K, duration, ease: ease || 'sine.inOut' }));
+const CUT = (at, p) => C(half(at), p, 1 / 60, 'none');
+
+// ================= scene: link =================
+tl.addLabel('scene:link', 0);
+const TYPE0 = 0.1, TYPE1 = 1.42, TYPED0 = 18;
+cam.set({ target: [235, 120, 0], distance: 560 * K, yaw: 40, pitch: 16, roll: -5 });
+C(0, { target: [235, 250, 0], distance: 900, yaw: 12, pitch: 8 }, 1.0, 'expo.out');
+// macro: the words being written
+CUT(B * 2 + 0.01, { target: [paper.x + 170, paper.y + 70, 0], distance: 560, yaw: -20, pitch: 8 });
+C(half(B * 2 + 0.01) + 0.02, { distance: 470, yaw: -8, pitch: 5 }, B, 'none');
+// macro: Send
+CUT(B * 3 + 0.01, { target: [btn.x + 200, btn.y - 20, 0], distance: 640, yaw: 22, pitch: 6 });
+C(half(B * 3 + 0.01) + 0.02, { distance: 520, yaw: 10, pitch: 4 }, T.send - half(B * 3 + 0.01) - 0.02, 'none');
+OM.sfx('type', TYPE0, { dur: TYPE1 - TYPE0, gain: 0.5 });
+OM.sfx('hit', B * 2, { gain: 0.35 }); OM.sfx('hit', B * 3, { gain: 0.35 });
+place('cursor', 0, 0); gsap.set('#cursor', { opacity: 0 });
+tl.fromTo('#cursor', { x: btn.x + 420, y: btn.y + 200, z: 30, opacity: 0 }, { x: btn.x + 250, y: btn.y + 28, z: 30, opacity: 1, duration: 0.42, ease: 'power3.out', immediateRender: false }, T.click - 0.45)
+  .fromTo('#cursor', { scale: 1 }, { scale: 0.8, duration: 0.08, ease: 'power2.in', immediateRender: false }, T.click - 0.08)
+  .fromTo('#cursor', { scale: 0.8 }, { scale: 1, duration: 0.2, immediateRender: false }, T.click)
+  .fromTo('#sendBtn', { scale: 1 }, { scale: 0.95, duration: 0.08, ease: 'power2.in', immediateRender: false }, T.click - 0.08)
+  .fromTo('#sendBtn', { scale: 0.95 }, { scale: 1, duration: 0.25, immediateRender: false }, T.click)
+  .fromTo('#cursor', { opacity: 1 }, { opacity: 0, duration: 0.25, immediateRender: false }, T.send + 0.1);
+OM.sfx('click', T.click);
+
+// ================= scene: send =================
+tl.addLabel('scene:send', T.send);
+const ease2 = gsap.parseEase('power2.inOut'), sOut = gsap.parseEase('sine.out'), sIn = gsap.parseEase('sine.in');
+const verdicts = [];                               // { t, score, ok, d }: what the label shows, in order
+function flight(i, slotId, t0, t1, lane, lift, d) {
+  const s = slot(slotId), el = place('n' + (i + 1), s.x, s.y);
+  const dx = paper.x - s.x + 30, dy = paper.y - s.y + lane, c = { x: s.x + 148, y: s.y + 98 };
+  const at = (t) => { const f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))), e = ease2(f);
+    const z = f < 0.5 ? lift * sOut(f / 0.5) : lift + (2 - lift) * sIn((f - 0.5) / 0.5);
+    return [c.x + dx * (1 - e), c.y + dy * (1 - e), z]; };
+  let mid = t1; for (let k = 0; k <= 400; k++) { const t = t0 + (t1 - t0) * k / 400; if (at(t)[0] >= PANE_X) { mid = t; break; } }
+  tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.1, ease: 'none', immediateRender: false }, t0)
+    .fromTo(el, { x: dx, y: dy, scale: 1.15, rotation: -4 }, { x: 0, y: 0, scale: 1, rotation: 0, duration: t1 - t0, ease: 'power2.inOut', immediateRender: false }, t0)
+    .fromTo(el, { z: 0 }, { z: lift, duration: (t1 - t0) * 0.5, ease: 'sine.out', immediateRender: false }, t0)
+    .fromTo(el, { z: lift }, { z: 2, duration: (t1 - t0) * 0.5, ease: 'sine.in', immediateRender: false }, t0 + (t1 - t0) * 0.5);
+  gsap.set(el, { opacity: 0 });
+  verdicts.push({ t: mid, score: NOTES[i][1], ok: true, d });
+  return { mid, at };
+}
+const f1 = flight(0, 's6', T.send + 0.05, T.land1, 0, 150, 0.45);
+tl.fromTo('#sent', { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power2.out', immediateRender: false }, T.send + 0.08)
+  .fromTo('#stampS', { scale: 1.9, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.22, ease: 'power4.in', immediateRender: false }, T.send + 0.2);
+gsap.set('#stampS', { opacity: 0 });
+OM.sfx('whoosh', T.send + 0.35, { gain: 0.8 });
+OM.sfx('ding', f1.mid + 0.45, { gain: 0.6 });
+OM.sfx('paper', T.land1);
+{ // the camera rides with the note, close
+  const N = 10, span = T.land1 - T.send;
+  for (let k = 0; k < N; k++) {
+    const ta = T.send + span * k / N, tb = T.send + span * (k + 1) / N, f = (k + 1) / N, p = f1.at(tb);
+    const yaw = f < 0.5 ? -24 - 26 * (f / 0.5) : -50 + 28 * ((f - 0.5) / 0.5);
+    C(ta, { target: [p[0] + 30, p[1] + 20, p[2] * 0.6], distance: 760 + 360 * f, yaw, pitch: 8 }, tb - ta, k === 0 ? 'power2.in' : (k === N - 1 ? 'power2.out' : 'none'));
+  }
+}
+
+// ================= scene: burst — five more, faster and faster =================
+tl.addLabel('scene:burst', T.burst);
+[[1, 's5', 1, -110], [2, 's4', 2, 90], [3, 's3', 2.5, -40], [4, 's2', 3, 120], [5, 's1', 3.5, -90]].forEach(([i, s, beats, lane]) => {
+  const t1 = T.burst + beats * B, f = flight(i, s, t1 - 1.0, t1, lane, 230, 0.2);
+  OM.sfx('tick', f.mid, { gain: 0.5 });
+});
+const sums = gsap.utils.toArray('#sum span');
+const landAt = [0, T.land1, ...[1, 2, 2.5, 3, 3.5].map((b) => T.burst + b * B)];
+sums.forEach((s, i) => { tl.set(s, { opacity: 1 }, landAt[i]); if (i < sums.length - 1) tl.set(s, { opacity: 0 }, landAt[i + 1]); });
+gsap.set(sums[0], { opacity: 1 });
+C(T.land1, { target: [1640, 470, 80], distance: 1350, yaw: -38, pitch: 9 }, 2 * B, 'sine.inOut');
+C(T.land1 + 2 * B, { target: [1560, 480, 0], distance: 2150, yaw: -22, pitch: 15 }, T.blocked - T.land1 - 2 * B, 'power2.inOut');
+
+// ================= scene: blocked — the stop =================
+tl.addLabel('scene:blocked', T.blocked);
+CUT(T.blocked, { target: [PANE_X, 400, 0], distance: 1000, yaw: -74, pitch: 6 });
+C(half(T.blocked) + 0.02, { distance: 780, yaw: -54, pitch: 2 }, T.inbox - T.blocked - 0.15, 'sine.inOut');
+place('nb', PANE_X - 148, 300);
+gsap.set('#nb', { rotationY: -90, transformOrigin: '50% 50%' });
+tl.fromTo('#nb', { x: -820, y: 60, opacity: 0 }, { x: -6, y: 0, opacity: 1, duration: T.hit - T.blocked, ease: 'power3.in', immediateRender: false }, T.blocked)
+  .fromTo('#nb', { scaleX: 1.08, scaleY: 0.92 }, { scaleX: 1, scaleY: 1, duration: 0.45, ease: OM.spring(0.3), immediateRender: false }, T.hit)
+  .fromTo('#flash', { opacity: 0 }, { opacity: 0.6, duration: 0.1, ease: 'power2.out', immediateRender: false }, T.hit)
+  .fromTo('#flash', { opacity: 0.6 }, { opacity: 0, duration: 0.9, ease: 'power2.out', immediateRender: false }, T.hit + 0.1)
+  .fromTo('#tint', { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power2.out', immediateRender: false }, T.hit)
+  .fromTo('#tint', { opacity: 1 }, { opacity: 0, duration: 0.6, ease: 'power2.inOut', immediateRender: false }, T.inbox - 0.4)
+  .fromTo('#nb .st', { scaleX: 0 }, { scaleX: 1, duration: 0.22, stagger: 0.16, ease: 'power2.inOut', immediateRender: false }, T.hit + 0.12)
+  .fromTo('#nb p', { color: '#292524' }, { color: '#A8A29E', duration: 0.4, ease: 'none', immediateRender: false }, T.hit + 0.2);
+gsap.set('#nb', { opacity: 0 });
+verdicts.push({ t: T.hit, score: 100, ok: false, d: 0.55 });
+gsap.set('#bstamp', { xPercent: -50, rotation: -7 });
+tl.fromTo('#bstamp', { scale: 2.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.18, ease: 'power4.in', immediateRender: false }, T.stamp - 0.18);
+OM.sfx('thud', T.hit); OM.sfx('stamp', T.stamp);
+tl.fromTo('#nb', { y: 0, opacity: 1 }, { y: 380, opacity: 0, duration: 0.5, ease: 'power2.in', immediateRender: false }, T.inbox - 0.3);
+
+// ================= scene: inbox =================
+tl.addLabel('scene:inbox', T.inbox);
+const h = slot('s5');
+C(T.inbox - 0.1, { target: [h.x + 148, h.y + 98, 0], distance: 600, yaw: -16, pitch: 5 }, 1.0, 'expo.inOut');
+C(T.inbox + 0.9, { distance: 520, yaw: 8, pitch: 2 }, T.words - T.inbox - 1.2, 'none');
+OM.sfx('whoosh', T.inbox - 0.1, { gain: 0.6 });
+
+// ================= scene: words =================
+tl.addLabel('scene:words', T.words);
+[['w1', 1930, 330, 380, -12], ['w2', 1250, 640, 420, 16], ['w3', 235, 330, 400, 8]].forEach(([id, x, y, z, yaw], i) => {
+  const el = place(id, x, y); gsap.set(el, { z, xPercent: -50, yPercent: -50 });
+  const t = T.words + i * 3 * B, until = i < 2 ? t + 3 * B - 0.3 : T.end - 0.3;
+  tl.fromTo(el, { opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1, duration: 0.4, ease: 'expo.out', immediateRender: false }, t);
+  C(t - 0.3, { target: [x, y, z], distance: 1500, yaw, pitch: 5 }, 0.6, 'expo.inOut');
+  C(t + 0.3, { distance: 1300, yaw: yaw + 10 }, until - (t + 0.3), 'none');
+  OM.sfx(i === 2 ? 'impact' : 'thud', t, { gain: i === 2 ? 0.7 : 0.5 });
+});
+OM.sfx('whip', T.words - 0.25, { gain: 0.6 });
+
+// ================= scene: end =================
+tl.addLabel('scene:end', T.end);
+cam.to(tl, T.end - 0.3, { fit: '#endframe', pad: 0, yaw: 0, pitch: 0, roll: 0, duration: 1.35, ease: 'expo.inOut' });
+gsap.set('#cta', { transformOrigin: '0% 50%' });
+gsap.set('#mark, #headline span, #cta', { opacity: 0 });
+tl.fromTo('#mark', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: 'expo.out', immediateRender: false }, T.end + 0.85)
+  .fromTo('#headline span', { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.7, stagger: 0.07, ease: 'expo.out', immediateRender: false }, T.end + 1.0)
+  .fromTo('#cta', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.6, ease: OM.spring(0.3), immediateRender: false }, T.cta)
+  .to({}, { duration: 0 }, DUR);
+OM.sfx('chime', T.cta);
+
+// ---------- everything that is text or follows a clock: typing, the verdict label, the glass ----------
+const $ = (id) => document.getElementById(id);
+const typed = $('typed'), caret = $('caret'), countEl = $('count'), countText = $('countText'), chk = $('chk');
+const hlabel = $('hlabel'), hnum = $('hnum'), hfill = $('hfill'), glow = $('glow'), scan = $('scan');
+verdicts.sort((a, b) => a.t - b.t);
+const clamp = (v) => Math.min(1, Math.max(0, v));
+OM.clock(tl, (t) => {
+  const n = t >= T.send ? 0 : Math.max(TYPED0, Math.min(NOTE.length, Math.floor(TYPED0 + (t - TYPE0) / (TYPE1 - TYPE0) * (NOTE.length - TYPED0))));
+  typed.textContent = NOTE.slice(0, n);
+  caret.style.opacity = t >= T.send ? 0 : (n === NOTE.length ? (Math.floor(t / 0.3) % 2 ? 0 : 1) : 1);
+  const ready = n >= 10;
+  countEl.classList.toggle('ready', ready); chk.style.display = ready ? '' : 'none';
+  countText.textContent = `${n} / 300${ready ? ' · ready to send' : ''}`;
+
+  // the verdict: the latest note to reach the glass
+  let cur = null; for (const v of verdicts) if (t >= v.t) cur = v;
+  hud.style.opacity = clamp((t - verdicts[0].t + 0.12) / 0.12) * clamp((T.inbox - 0.15 - t) / 0.25);
+  if (cur) {
+    const p = clamp((t - cur.t) / cur.d), e = 1 - Math.pow(1 - p, 3), val = Math.round(cur.score * e);
+    hud.classList.toggle('bad', val >= 70);
+    hfill.style.transform = `scaleX(${Math.max(0.012, cur.score * e / 100)})`;
+    hlabel.textContent = p >= 1 ? (cur.ok ? 'Delivered' : 'Blocked before delivery') : '';
+    hnum.textContent = `${p >= 1 ? '· ' : ''}${val}% likely offensive`;
+  }
+  // the glass: lights and scans as each note reaches it
+  let g = 0, sc = -1;
+  for (const v of verdicts) { const d = t - v.t;
+    g = Math.max(g, d < -0.06 ? 0 : d < 0.06 ? (d + 0.06) / 0.12 : Math.max(0, 1 - (d - 0.06) / 0.4));
+    if (d >= -0.1 && d <= 0.35) sc = (d + 0.1) / 0.45; }
+  glow.style.opacity = g;
+  scan.style.opacity = sc < 0 ? 0 : 1;
+  scan.style.transform = `translateY(${(sc < 0 ? 0 : sc) * (PANE_H + 40)}px)`;
+}, DUR);
+
+window.__timelines['film'] = tl;
+</script>
+</body>
+</html>

@@ -48,3 +48,15 @@ graphify-out/
 # Reported notes exported for retraining: real abusive messages sent to real users.
 # Never commit this.
 ml/reported.csv
+.agents
+.claude
+.continue
+.windsurf
+
+# Launch-film renders and share files: rebuilt by `om render` / `om share`, ~9 MB per render
+launch-film/out/
+# Launch-film files the film's own tools regenerate (om sound / om still / studio history)
+launch-film/.om/
+launch-film/assets/sound.wav
+launch-film/directions/*.png
+launch-film/directions-palettes.png
