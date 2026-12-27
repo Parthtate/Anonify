@@ -17,13 +17,30 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
 import { SiteHeader, headerGhostClass, headerPrimaryClass } from '@/components/site-header';
-import { FaqList, FilterDemo } from '@/components/landing-interactive';
+import { FaqList, FilterDemo, Reveal } from '@/components/landing-interactive';
 import { InstagramIcon, WhatsAppIcon } from '@/components/brand-icons';
 import { siteUrl } from '@/lib/baseUrl';
+import { verdictFor } from '@/lib/moderate.ts';
 
 const REPO = 'https://github.com/Parthtate/Anonify';
 
 const CREED = ['Anonymity.', 'Honesty.', 'Freedom.'];
+
+// Scored here by the real filter, so the demo can cycle through them without spending
+// the visitor's demo-endpoint budget or showing one note beside another's verdict.
+const DEMO_SAMPLES = [
+  {
+    label: 'Say something nice',
+    text: "You probably don't know this, but you made my first week here so much easier.",
+  },
+  { label: 'Try an insult', text: 'shut up already, you idiot' },
+  // Deliberately a kind note, not abuse. It shows the filter reads Hinglish without
+  // punishing it — ordinary code-mixed Hindi scores 5% and is delivered.
+  {
+    label: 'Try Hinglish',
+    text: 'Ye anonymous hai isliye bol raha hoon, tere jokes bekar hain par main har baar hasta hoon',
+  },
+].map((sample) => ({ ...sample, verdict: verdictFor(sample.text) }));
 
 // Illustrative, not testimonials — the section says so.
 const SAMPLE_NOTES = [
@@ -235,14 +252,14 @@ export default async function Home() {
               <p className="mb-3 mt-1 text-sm text-stone-600">
                 This is the real filter that guards every inbox, running live.
               </p>
-              <FilterDemo />
+              <FilterDemo samples={DEMO_SAMPLES} />
             </div>
           </div>
         </section>
 
         {/* Note wall */}
         <section aria-labelledby="wall" className="bg-olive">
-          <div className="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-16">
+          <Reveal className="reveal mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-16">
             <h2 id="wall" className="font-display text-3xl font-bold text-paper md:text-4xl">
               This is what lands in your inbox
             </h2>
@@ -250,7 +267,8 @@ export default async function Home() {
               Examples, not real notes — but this is the shape of it. Short, unsigned, and
               occasionally the nicest thing you&apos;ll read all week.
             </p>
-            <ul className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {/* The notes land one by one like a live inbox; the last is blocked once it is seen. */}
+            <ul data-stagger="land" className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {SAMPLE_NOTES.map((note) => (
                 <li
                   key={note.text}
@@ -266,28 +284,30 @@ export default async function Home() {
                 </li>
               ))}
               <li className="rotate-1 rounded-xl border border-dashed border-sage/60 bg-olive p-5 transition-transform duration-200 hover:rotate-0 motion-reduce:transition-none">
-                <p className="font-display text-lg leading-relaxed text-paper/30 line-through decoration-sage/70">
-                  you are so stupid, nobody likes you
-                </p>
-                <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-sage">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  Blocked — never delivered
-                </p>
+                <Reveal>
+                  <p className="note-strike font-display text-lg leading-relaxed text-paper/30 line-through decoration-sage/70">
+                    you are so stupid, nobody likes you
+                  </p>
+                  <p className="note-stamp mt-3 flex w-fit items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-sage">
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    Blocked — never delivered
+                  </p>
+                </Reveal>
               </li>
             </ul>
-          </div>
+          </Reveal>
         </section>
 
         {/* How it works */}
         <section aria-labelledby="how" className="border-y border-leaf bg-white">
-          <div className="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-16">
+          <Reveal className="reveal mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-16">
             <h2
               id="how"
               className="scroll-mt-20 font-display text-3xl font-bold text-stone-900 md:text-4xl"
             >
               Three steps, then you wait
             </h2>
-            <ol className="mt-8 grid gap-6 md:grid-cols-3">
+            <ol data-stagger className="mt-8 grid gap-6 md:grid-cols-3">
               {STEPS.map((step, i) => (
                 <li
                   key={step.title}
@@ -304,63 +324,67 @@ export default async function Home() {
                 </li>
               ))}
             </ol>
-          </div>
+          </Reveal>
         </section>
 
         {/* Where the link goes. Honest about the mechanics: only WhatsApp genuinely
             supports sharing straight from a web page, so Instagram is described as the
             two-step it really is rather than promised as a button. */}
         <section aria-labelledby="share" className="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-16">
-          <h2 id="share" className="font-display text-3xl font-bold text-stone-900">
-            Put it where your people already are
-          </h2>
-          <p className="mt-3 max-w-2xl text-stone-600">
-            Your inbox comes with a link and a QR code. Which one you reach for depends on
-            whether the person is next to you or scrolling.
-          </p>
+          <Reveal className="reveal">
+            <h2 id="share" className="font-display text-3xl font-bold text-stone-900">
+              Put it where your people already are
+            </h2>
+            <p className="mt-3 max-w-2xl text-stone-600">
+              Your inbox comes with a link and a QR code. Which one you reach for depends on
+              whether the person is next to you or scrolling.
+            </p>
 
-          <ul className="mt-8 grid gap-4 md:grid-cols-3">
-            {SHARE_ROUTES.map((route) => (
-              <li
-                key={route.title}
-                className="rounded-xl border border-leaf bg-white p-5 shadow-sm"
-              >
-                <route.icon className={cn('h-6 w-6', route.iconClass)} aria-hidden="true" />
-                <h3 className="mt-3 font-display text-lg font-bold text-stone-900">
-                  {route.title}
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{route.body}</p>
-              </li>
-            ))}
-          </ul>
+            <ul data-stagger className="mt-8 grid gap-4 md:grid-cols-3">
+              {SHARE_ROUTES.map((route) => (
+                <li
+                  key={route.title}
+                  className="rounded-xl border border-leaf bg-white p-5 shadow-sm"
+                >
+                  <route.icon className={cn('h-6 w-6', route.iconClass)} aria-hidden="true" />
+                  <h3 className="mt-3 font-display text-lg font-bold text-stone-900">
+                    {route.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{route.body}</p>
+                </li>
+              ))}
+            </ul>
+          </Reveal>
         </section>
 
         {/* Features */}
         <section aria-labelledby="features" className="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-16">
-          <h2 id="features" className="font-display text-3xl font-bold text-stone-900">
-            Anonymity you can hand to anyone
-          </h2>
-          <p className="mt-3 max-w-2xl text-stone-600">
-            Open inboxes usually come with a cost: one cruel note can ruin the fun. Anonify keeps
-            the honesty and removes the part nobody wants.
-          </p>
-          <div className="mt-8 grid gap-5 sm:grid-cols-2">
-            {FEATURES.map((feature) => (
-              <div
-                key={feature.title}
-                className="rounded-xl border border-leaf bg-white p-5 transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-sage hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-              >
-                <feature.icon className="h-5 w-5 text-olive" aria-hidden="true" />
-                <h3 className="mt-3 text-base font-semibold text-stone-900">{feature.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-stone-600">{feature.body}</p>
-              </div>
-            ))}
-          </div>
+          <Reveal className="reveal">
+            <h2 id="features" className="font-display text-3xl font-bold text-stone-900">
+              Anonymity you can hand to anyone
+            </h2>
+            <p className="mt-3 max-w-2xl text-stone-600">
+              Open inboxes usually come with a cost: one cruel note can ruin the fun. Anonify keeps
+              the honesty and removes the part nobody wants.
+            </p>
+            <div data-stagger className="mt-8 grid gap-5 sm:grid-cols-2">
+              {FEATURES.map((feature) => (
+                <div
+                  key={feature.title}
+                  className="rounded-xl border border-leaf bg-white p-5 transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-sage hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                >
+                  <feature.icon className="h-5 w-5 text-olive" aria-hidden="true" />
+                  <h3 className="mt-3 text-base font-semibold text-stone-900">{feature.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-stone-600">{feature.body}</p>
+                </div>
+              ))}
+            </div>
+          </Reveal>
         </section>
 
         {/* FAQ */}
         <section aria-labelledby="faq" className="border-y border-leaf bg-white">
-          <div className="mx-auto max-w-3xl px-4 py-14 md:px-6 md:py-16">
+          <Reveal className="reveal mx-auto max-w-3xl px-4 py-14 md:px-6 md:py-16">
             <h2
               id="faq"
               className="scroll-mt-20 font-display text-3xl font-bold text-stone-900 md:text-4xl"
@@ -370,12 +394,12 @@ export default async function Home() {
             <div className="mt-8">
               <FaqList items={FAQS} />
             </div>
-          </div>
+          </Reveal>
         </section>
 
         {/* Closing CTA — back to the base tint, so the footer reads as its own block */}
         <section className="bg-stone-50">
-          <div className="mx-auto max-w-3xl px-4 py-16 text-center md:px-6">
+          <Reveal className="reveal mx-auto max-w-3xl px-4 py-16 text-center md:px-6">
             <p className="font-display text-2xl text-olive md:text-3xl">
               Anonymity. Honesty. Freedom.
             </p>
@@ -395,7 +419,7 @@ export default async function Home() {
                 {username ? 'Go to your inbox' : 'Create your inbox'}
               </Link>
             </Button>
-          </div>
+          </Reveal>
         </section>
       </main>
 
@@ -404,8 +428,8 @@ export default async function Home() {
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr]">
             <div>
               <span className="flex items-center gap-2">
-                {/* Footer is sage, so the black mark reads as-is — no inversion. */}
-                <Logo className="h-6 w-6" />
+                {/* Footer is sage, so the mark stays dark. */}
+                <Logo className="h-6 w-6 text-stone-900" />
                 <span className="font-display text-lg font-bold tracking-wide text-olive">
                   ANONIFY
                 </span>

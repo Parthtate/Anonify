@@ -36,6 +36,10 @@ export interface User extends Document {
   /** SHA-256 of the password-reset token — the raw token only ever exists in the email. */
   resetTokenHash?: string;
   resetTokenExpiry?: Date;
+  /** SHA-256 of the one-time ticket that signs in the browser that created the
+   *  account. Erased when used; see src/lib/verification.ts. */
+  signupTicketHash?: string;
+  signupTicketExpiry?: Date;
 }
 
 // Updated User schema
@@ -95,6 +99,13 @@ const UserSchema: Schema<User> = new mongoose.Schema({
     index: true,
   },
   resetTokenExpiry: {
+    type: Date,
+  },
+  signupTicketHash: {
+    type: String,
+    index: true,
+  },
+  signupTicketExpiry: {
     type: Date,
   },
 });

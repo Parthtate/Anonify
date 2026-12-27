@@ -83,6 +83,11 @@ req POST /api/sign-up "{\"username\":\"tmp_pw\",\"email\":\"$EMAIL\",\"password\
                                                                 check "sign-up rejects a short password" 400
 req POST /api/sign-up "{\"username\":\"$U\",\"email\":\"$EMAIL_MIXED\",\"password\":\"$P\",\"confirmedAdult\":true}"
                                                                 check "sign-up (sends a real email)" 201
+if grep -q 'anonify-signup' "$JAR"; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s cookie in the jar\n' "creating an account sets the sign-up ticket"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s no anonify-signup cookie\n' "creating an account sets the sign-up ticket"
+fi
 STORED=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u?u.email:'NOUSER')")
 if [ "$STORED" = "$EMAIL_LOWER" ]; then
   PASS=$((PASS+1)); printf 'PASS  %-48s %s\n' "mixed-case email stored lowercase" "$STORED"
@@ -110,6 +115,16 @@ if [ "$SQUAT" = "ABSENT" ]; then
 else
   FAIL=$((FAIL+1)); printf 'FAIL  %-48s a tmp_squat row exists\n' "no account created under the new name"
 fi
+# Re-submitting sign-up for a pending account re-issues the code without checking the
+# password, so it must never hand out a sign-in ticket: whoever knew the email and the
+# username would be signed in as the owner the moment the owner verified.
+RESUBMIT=$(curl -s -o /dev/null -D - -X POST -H 'content-type: application/json' \
+  -d "{\"username\":\"$U\",\"email\":\"$EMAIL\",\"password\":\"Other@12345\",\"confirmedAdult\":true}" "$B/api/sign-up")
+case "$RESUBMIT" in
+  *anonify-signup=*) FAIL=$((FAIL+1)); printf 'FAIL  %-48s ticket cookie was set\n' "re-submitted sign-up issues no ticket";;
+  *" 201"*) PASS=$((PASS+1)); printf 'PASS  %-48s 201, no ticket cookie\n' "re-submitted sign-up issues no ticket";;
+  *) FAIL=$((FAIL+1)); printf 'FAIL  %-48s %s\n' "re-submitted sign-up issues no ticket" "$(printf '%s' "$RESUBMIT" | head -1)";;
+esac
 OTP=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u?u.verifyCode:'NOUSER')")
 echo "      code from DB: $OTP"
 req POST /api/verify-code "{\"username\":\"$U\",\"code\":\"000000\"}"; check "wrong code rejected" 400 "Incorrect"
@@ -168,6 +183,40 @@ signin() { # identifier password -> CODE/BODY
   CODE=${out##*$'\n'}; BODY=${out%$'\n'*}
   case "$BODY" in *"error="*) CODE="ERR";; esac
 }
+ticket() { # sign in with the sign-up ticket cookie in $JAR -> CODE/BODY
+  local out
+  out=$(curl -s -b "$JAR" -c "$JAR" -X POST --data-urlencode "csrfToken=$CSRF" --data-urlencode "json=true" \
+    -w $'\n%{http_code}' "$B/api/auth/callback/signup-ticket")
+  CODE=${out##*$'\n'}; BODY=${out%$'\n'*}
+  case "$BODY" in *"error="*) CODE="ERR";; esac
+}
+# Verifying in a different browser: the code proved the email, not the password.
+MAIN_JAR=$JAR; MAIN_CSRF=$CSRF; JAR=$(mktemp); req GET /api/auth/csrf
+CSRF=$(printf '%s' "$BODY" | sed -E 's/.*"csrfToken":"([^"]+)".*/\1/')
+ticket;                                check "no sign-up ticket, no sign-in" ERR
+JAR=$MAIN_JAR; CSRF=$MAIN_CSRF
+ticket;                                check "the sign-up browser is signed in on verify" 200
+req GET /api/auth/session;             check "ticket session carries the username" 200 "\"username\":\"$U\""
+ticket;                                check "the sign-up ticket works only once" ERR
+# A browser left holding a ticket (a shared computer, or a stranger who signed up with
+# someone else's address) must get nothing once the owner verifies anywhere else.
+# Staged by hand: the account pending again with a fresh ticket, the code entered
+# from a clean jar, then the ticket presented from a jar that holds only it.
+STALE=$(dbnode "const t=crypto.randomBytes(32).toString('hex');await col.updateOne({username:process.argv[1]},{\$set:{isVerified:false,verifyCode:'135791',verifyCodeExpiry:new Date(Date.now()+600000),signupTicketHash:crypto.createHash('sha256').update(t).digest('hex'),signupTicketExpiry:new Date(Date.now()+3600000)}});console.log(t)")
+MAIN_JAR=$JAR; MAIN_CSRF=$CSRF; JAR=$(mktemp)
+req POST /api/verify-code "{\"username\":\"$U\",\"code\":\"135791\"}"
+                                       check "verifying elsewhere still verifies" 200 "verified"
+GONE=$(dbnode "const u=await col.findOne({username:process.argv[1]});console.log(u.signupTicketHash===undefined&&u.signupTicketExpiry===undefined?'ERASED':'KEPT')")
+if [ "$GONE" = "ERASED" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s hash and expiry unset\n' "verifying elsewhere erases the sign-up ticket"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s %s\n' "verifying elsewhere erases the sign-up ticket" "$GONE"
+fi
+JAR=$(mktemp); req GET /api/auth/csrf
+CSRF=$(printf '%s' "$BODY" | sed -E 's/.*"csrfToken":"([^"]+)".*/\1/')
+printf '%s\tFALSE\t/\tFALSE\t0\tanonify-signup\t%s\n' "$(printf '%s' "$B" | sed -E 's#^https?://([^:/]+).*#\1#')" "$STALE" >> "$JAR"
+ticket;                                check "a ticket left behind cannot sign in" ERR
+JAR=$MAIN_JAR; CSRF=$MAIN_CSRF
 signin "no_such_user_zz" "whatever";   check "unknown user: no account enumeration" ERR "not%20right"
 signin "$U" "wrongpassword";           check "wrong password: same message" ERR "not%20right"
 signin "$U" "$P";                      check "valid credentials sign in" 200
@@ -217,6 +266,14 @@ req POST /api/send-message "{\"username\":\"$U\",\"content\":\"$CLEAN\"}";  chec
 req POST /api/send-message "{\"username\":\"$U\",\"content\":\"$BAD\"}";    check "offensive note blocked" 400 "inappropriate"
 req POST /api/send-message "{\"username\":\"$U\",\"content\":\"tu pura chutiya hai\"}"
                                                                 check "transliterated abuse blocked" 400 "inappropriate"
+# One note delivered, two blocked: the inbox's hourly budget must show 1, not 3, or
+# notes that never arrive can lock real senders out of the inbox.
+SPENT=$(dbnode "const d=await rl.find({_id:{\$regex:'^send:to:'+process.argv[1]+':'}}).toArray();console.log(String(d.reduce((s,x)=>s+x.count,0)))")
+if [ "$SPENT" = "1" ]; then
+  PASS=$((PASS+1)); printf 'PASS  %-48s %s\n' "blocked notes spend no recipient budget" "$SPENT"
+else
+  FAIL=$((FAIL+1)); printf 'FAIL  %-48s spent "%s" want "1"\n' "blocked notes spend no recipient budget" "$SPENT"
+fi
 req POST /api/send-message "{\"username\":\"$U\",\"content\":\"hi\"}";      check "too-short note rejected" 400 "at least 10"
 req POST /api/send-message "{\"username\":{\"\$ne\":null},\"content\":\"$CLEAN\"}"
                                                                 check "operator injection rejected" 400 "Invalid username"

@@ -49,7 +49,7 @@ export async function rateLimit(
 }
 
 /** Vercel overwrites x-forwarded-for at the edge; locally there is no proxy. */
-export function clientIp(request: Request): string {
+export function clientIp(request: Pick<Request, 'headers'>): string {
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) return forwarded.split(',')[0].trim();
   return request.headers.get('x-real-ip')?.trim() || 'local';

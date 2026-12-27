@@ -31,7 +31,7 @@ paths need editing.
 ## Retraining end to end
 
 ```bash
-pip install pandas scikit-learn joblib
+pip install pandas scikit-learn==1.7.0 joblib   # 1.7.0 fitted the committed .pkl files (their _sklearn_version)
 python ml/train_model.py      # fits the model, writes the two .pkl files
 python ml/export_model.py     # regenerates src/lib/moderation-model.ts
 python ml/make_fixtures.py    # regenerates the parity fixtures

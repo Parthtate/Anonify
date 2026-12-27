@@ -1,24 +1,23 @@
-import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import { MARK_FILL, MARK_HAIRLINES } from '@/lib/mark';
 
-/**
- * The original Anonify mark — the calligraphic "A", recovered from the project's
- * favicon, which is the only artwork that exists for it.
- *
- * The glyph is solid black on transparency, so on a dark background it is inverted
- * to read as cream rather than disappearing. Source is 32x32 (the favicon's native
- * size), so it is rendered small; anything larger will look soft.
- */
-export function Logo({ className, light = false }: { className?: string; light?: boolean }) {
+/** Draws in the current text colour, so it reads on any background it is given. */
+export function Logo({ className }: { className?: string }) {
   return (
-    <Image
-      src="/logo.png"
-      alt=""
+    <svg
+      viewBox="0 0 32 32"
       aria-hidden="true"
-      width={32}
-      height={32}
-      priority
-      className={cn('h-7 w-7 object-contain', light && 'brightness-0 invert', className)}
-    />
+      focusable="false"
+      className={cn('h-7 w-7 shrink-0', className)}
+    >
+      <path fill="currentColor" fillRule="evenodd" d={MARK_FILL} />
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={0.6}
+        strokeLinecap="round"
+        d={MARK_HAIRLINES}
+      />
+    </svg>
   );
 }

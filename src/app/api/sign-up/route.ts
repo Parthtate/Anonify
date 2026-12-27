@@ -4,7 +4,15 @@ import bcrypt from 'bcryptjs';
 import { sendVerificationEmail } from '@/helpers/sendVerificationEmail';
 import { clientIp, rateLimit, tooManyRequests } from '@/lib/rateLimit';
 import { signUpSchema } from '@/schemas/signUpSchema';
-import { codeExpiry, newVerifyCode } from '@/lib/verification';
+import { baseUrl } from '@/lib/baseUrl';
+import {
+  CODE_TTL_MS,
+  SIGNUP_TICKET_COOKIE,
+  codeExpiry,
+  hashSignupTicket,
+  newSignupTicket,
+  newVerifyCode,
+} from '@/lib/verification';
 
 // This endpoint sends mail to any address given to it, so it is capped per address
 // as well as per IP: otherwise it can be used to spam a stranger and burn the
@@ -78,6 +86,8 @@ export async function POST(request: Request) {
     const verifyCode = newVerifyCode();
     const hashedPassword = await bcrypt.hash(password, 10);
     const verifyCodeExpiry = codeExpiry();
+    // Set only if this request creates the account; see SIGNUP_TICKET_COOKIE.
+    let signupTicket: string | undefined;
 
     try {
       if (existingByEmail) {
@@ -96,6 +106,7 @@ export async function POST(request: Request) {
         if (!existingByEmail.ageConfirmedAt) existingByEmail.ageConfirmedAt = new Date();
         await existingByEmail.save();
       } else {
+        signupTicket = newSignupTicket();
         await UserModel.create({
           username,
           email,
@@ -103,6 +114,8 @@ export async function POST(request: Request) {
           verifyCode,
           verifyCodeExpiry,
           ageConfirmedAt: new Date(),
+          signupTicketHash: hashSignupTicket(signupTicket),
+          signupTicketExpiry: verifyCodeExpiry,
           isVerified: false,
           isAcceptingMessages: true,
           messages: [],
@@ -153,12 +166,19 @@ export async function POST(request: Request) {
       );
     }
 
+    // Secure on an https origin only, the same rule next-auth applies to its own
+    // cookies, so local http development and the e2e suite still carry it.
+    const ticketCookie =
+      signupTicket &&
+      `${SIGNUP_TICKET_COOKIE}=${signupTicket}; Path=/; Max-Age=${CODE_TTL_MS / 1000}; HttpOnly; SameSite=Lax` +
+        (baseUrl()?.startsWith('https://') ? '; Secure' : '');
+
     return Response.json(
       {
         success: true,
         message: 'User registered successfully. Please verify your account.',
       },
-      { status: 201 }
+      { status: 201, headers: ticketCookie ? { 'Set-Cookie': ticketCookie } : undefined }
     );
   } catch (error) {
     console.error('Error registering user:', error);

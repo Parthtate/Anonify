@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import axios, { AxiosError } from 'axios';
+import { signIn } from 'next-auth/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -69,6 +70,14 @@ export default function VerifyAccount() {
         username: params.username,
         code: data.code,
       });
+      // In the browser that signed up, its one-time ticket signs straight in. Anywhere
+      // else the code proved the email, not the password, so it is sign-in as before.
+      const ticket = await signIn('signup-ticket', { redirect: false }).catch(() => null);
+      if (ticket && !ticket.error) {
+        toast({ title: 'Email verified', description: 'Welcome to your inbox.' });
+        router.replace('/dashboard');
+        return;
+      }
       toast({ title: 'Email verified', description: 'Sign in to open your inbox.' });
       router.replace('/sign-in');
     } catch (error) {
@@ -103,7 +112,7 @@ export default function VerifyAccount() {
                     autoComplete="one-time-code"
                     maxLength={6}
                     autoFocus
-                    className="h-12 border-leaf text-center font-mono text-2xl tracking-[0.5em] focus-visible:ring-olive"
+                    className="h-12 border-leaf text-center font-mono text-2xl md:text-2xl tracking-[0.5em] focus-visible:ring-olive"
                     {...field}
                   />
                 </FormControl>

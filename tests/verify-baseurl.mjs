@@ -1,6 +1,8 @@
 // The origin helper decides every email link and every canonical URL, so its
 // branches are pinned here. Run: npm run verify:baseurl
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { MARK_FILL, MARK_HAIRLINES } from '../src/lib/mark.ts';
 
 const MOD = '../src/lib/baseUrl.ts';
 
@@ -58,4 +60,13 @@ await withEnv({ NEXTAUTH_URL: 'https://localhost.anonify.in' }, ({ emailAssetOri
   assert.equal(emailAssetOrigin(), 'https://localhost.anonify.in');
 });
 
-console.log('OK  baseUrl: 9 cases (precedence, Vercel fallback, unset, localhost variants)');
+// The emails' logo must be a file this deploy serves, and the favicon must be the same mark.
+const root = new URL('../', import.meta.url);
+const logo = readFileSync(new URL('emails/BrandMark.tsx', root), 'utf8').match(
+  /src=\{`\$\{baseUrl\}\/([^`]+)`\}/
+)?.[1];
+assert.ok(logo && existsSync(new URL(`public/${logo}`, root)), `public/${logo} is missing`);
+const icon = readFileSync(new URL('src/app/icon.svg', root), 'utf8');
+assert.ok(icon.includes(MARK_FILL) && icon.includes(MARK_HAIRLINES), 'icon.svg differs from mark.ts');
+
+console.log('OK  baseUrl: 9 cases (precedence, Vercel fallback, unset, localhost variants), email logo file, favicon');

@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import axios, { AxiosError } from 'axios';
-import { Loader2, RefreshCcw, Settings, ShieldCheck, Trash2 } from 'lucide-react';
+import { Loader2, RefreshCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
 import { MessageCard } from '@/components/message-card';
 import { ShareCard } from '@/components/share-card';
 import { SettingsDrawer } from '@/components/settings-drawer';
-import { DEFAULT_ROLE, ROLES, ROLE_HINTS, ROLE_LABELS, type Role } from '@/lib/prompts';
+import { DEFAULT_ROLE, ROLE_LABELS, type Role } from '@/lib/prompts';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,7 +52,6 @@ export default function UserDashboard() {
   const [isConfirmingAge, setIsConfirmingAge] = useState(false);
   const [isSavingRole, setIsSavingRole] = useState(false);
   const [profileUrl, setProfileUrl] = useState('');
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -344,15 +343,16 @@ export default function UserDashboard() {
             <p className="mt-2 text-sm text-stone-600">{summary}</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Settings"
-              className="border-leaf bg-white text-stone-700 hover:bg-stone-100 hover:text-stone-900"
-            >
-              <Settings className="h-4 w-4" aria-hidden="true" />
-            </Button>
+            <SettingsDrawer
+              username={username}
+              email={session?.user?.email}
+              profileUrl={profileUrl}
+              copied={copied}
+              onCopy={copyLink}
+              role={role}
+              isSavingRole={isSavingRole}
+              onRoleChange={handleRoleChange}
+            />
             <Button
               variant="outline"
               onClick={() => fetchLatest('visible')}
@@ -441,31 +441,6 @@ export default function UserDashboard() {
                   </p>
                 </div>
               </div>
-
-              <div className="rounded-lg border border-leaf bg-stone-50 p-4">
-                <Label htmlFor="role" className="text-sm font-semibold text-stone-900">
-                  Who writes to you?
-                </Label>
-                <p className="mt-1 text-xs leading-relaxed text-stone-600">
-                  Sets the starter prompts people see on your link, so nobody faces an empty box.
-                </p>
-                <select
-                  id="role"
-                  value={role ?? DEFAULT_ROLE}
-                  disabled={role === null || isSavingRole}
-                  onChange={(event) => handleRoleChange(event.target.value as Role)}
-                  className="mt-3 h-10 w-full rounded-md border border-leaf bg-white px-2 text-sm text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive disabled:opacity-60"
-                >
-                  {ROLES.map((option) => (
-                    <option key={option} value={option}>
-                      {ROLE_LABELS[option]}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-2 text-xs text-stone-500">
-                  {role === null ? 'Checking…' : ROLE_HINTS[role]}
-                </p>
-              </div>
             </div>
           </div>
         </section>
@@ -541,16 +516,6 @@ export default function UserDashboard() {
             </>
           )}
         </section>
-
-        <SettingsDrawer
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          username={username}
-          email={session?.user?.email}
-          profileUrl={profileUrl}
-          copied={copied}
-          onCopy={copyLink}
-        />
       </div>
     </main>
   );

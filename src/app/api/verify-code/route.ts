@@ -1,6 +1,7 @@
 import dbConnect from '@/lib/dbConnect';
 import UserModel from '@/model/User';
 import { rateLimit, tooManyRequests } from '@/lib/rateLimit';
+import { TICKET_AFTER_VERIFY_MS, hashSignupTicket, ticketFromCookies } from '@/lib/verification';
 
 // A 6-digit code is brute-forceable without a cap on attempts.
 const PER_USERNAME = { limit: 10, windowMs: 60 * 60 * 1000 };
@@ -76,9 +77,38 @@ export async function POST(request: Request) {
     if (isCodeValid && isCodeNotExpired) {
       // Unset, not kept: the Privacy Policy lists this code's lifetime as one hour,
       // and save() on the loaded document would also write back every other field.
+      //
+      // The sign-up ticket survives only if this request comes from the browser that
+      // holds it; verified anywhere else, it dies in the same write. Otherwise a
+      // browser left with it could open the verify page, which answers a verified
+      // account with success before looking at the code, and be signed in.
+      const ticket = ticketFromCookies(request.headers.get('cookie'));
+      const sameBrowser =
+        !!ticket && !!user.signupTicketHash && hashSignupTicket(ticket) === user.signupTicketHash;
       await UserModel.updateOne(
         { _id: user._id },
-        { $set: { isVerified: true }, $unset: { verifyCode: 1, verifyCodeExpiry: 1 } }
+        sameBrowser
+          ? {
+              $set: {
+                isVerified: true,
+                signupTicketExpiry: new Date(
+                  Math.min(
+                    user.signupTicketExpiry?.getTime() ?? 0,
+                    Date.now() + TICKET_AFTER_VERIFY_MS
+                  )
+                ),
+              },
+              $unset: { verifyCode: 1, verifyCodeExpiry: 1 },
+            }
+          : {
+              $set: { isVerified: true },
+              $unset: {
+                verifyCode: 1,
+                verifyCodeExpiry: 1,
+                signupTicketHash: 1,
+                signupTicketExpiry: 1,
+              },
+            }
       );
 
       return Response.json(

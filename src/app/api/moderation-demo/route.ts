@@ -1,4 +1,4 @@
-import { containsSlur, isOffensive, offensiveProbability } from '@/lib/moderate.ts';
+import { verdictFor } from '@/lib/moderate.ts';
 import { clientIp, rateLimit, tooManyRequests } from '@/lib/rateLimit';
 
 // Public, read-only demo for the landing page: scores text without touching the database.
@@ -29,12 +29,5 @@ export async function POST(request: Request) {
     );
   }
 
-  const sample = text.slice(0, MAX_LENGTH);
-  // The blocklist runs ahead of the model, so a note can be blocked on a low score.
-  // Saying which one fired keeps the landing-page demo honest.
-  return Response.json({
-    blocked: isOffensive(sample),
-    reason: containsSlur(sample) ? 'term' : 'score',
-    score: Math.round(offensiveProbability(sample) * 100),
-  });
+  return Response.json(verdictFor(text.slice(0, MAX_LENGTH)));
 }

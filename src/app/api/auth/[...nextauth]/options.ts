@@ -3,11 +3,15 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import bcrypt from 'bcryptjs';
 import dbConnect from '@/lib/dbConnect';
 import UserModel from '@/model/User';
-import { rateLimit } from '@/lib/rateLimit';
+import { clientIp, rateLimit } from '@/lib/rateLimit';
+import { hashSignupTicket, ticketFromCookies } from '@/lib/verification';
 
 // Caps password guessing. Keyed on the identifier rather than the IP so that a
 // shared campus or office network cannot lock everyone out at once.
 const SIGN_IN_ATTEMPTS = { limit: 10, windowMs: 15 * 60 * 1000 };
+// Sign-up allows five accounts per IP an hour, so twenty redemptions is never a
+// real user's ceiling; it only caps hammering the endpoint with made-up tickets.
+const TICKET_ATTEMPTS = { limit: 20, windowMs: 15 * 60 * 1000 };
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -69,6 +73,40 @@ export const authOptions: NextAuthOptions = {
           );
         }
         return user;
+      },
+    }),
+    // Signs in the browser that created the account once its email is verified, so
+    // a new user is not asked again for the password they just set. Why it is bound
+    // to that browser, and only issued at creation: SIGNUP_TICKET_COOKIE.
+    CredentialsProvider({
+      id: 'signup-ticket',
+      name: 'Sign-up ticket',
+      credentials: {},
+      async authorize(_credentials, req): Promise<any> {
+        const headers = new Headers(req?.headers as Record<string, string> | undefined);
+        await dbConnect();
+
+        const attempts = await rateLimit(
+          `ticket:ip:${clientIp({ headers })}`,
+          TICKET_ATTEMPTS.limit,
+          TICKET_ATTEMPTS.windowMs
+        );
+        if (!attempts.ok) return null;
+
+        const ticket = ticketFromCookies(headers.get('cookie'));
+        if (!ticket) return null;
+
+        // Found and erased in one atomic write, so a ticket works exactly once: a
+        // shared computer signed out afterwards cannot be signed back in with it.
+        return UserModel.findOneAndUpdate(
+          {
+            signupTicketHash: hashSignupTicket(ticket),
+            signupTicketExpiry: { $gt: new Date() },
+            isVerified: true,
+          },
+          { $unset: { signupTicketHash: 1, signupTicketExpiry: 1 } },
+          { new: true }
+        );
       },
     }),
   ],

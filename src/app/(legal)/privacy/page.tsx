@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/privacy' },
 };
 
-const UPDATED = '18 November 2026';
+const UPDATED = '27 December 2026';
 
 export default function PrivacyPage() {
   return (
@@ -101,6 +101,18 @@ export default function PrivacyPage() {
             <td>One hour, and deleted the moment it is used</td>
           </tr>
           <tr>
+            <td>One-time sign-in ticket</td>
+            <td>
+              Signing in the browser you created the account in, once your email is verified,
+              without asking for the password again. Only a SHA-256 hash is stored; the ticket
+              itself exists only in that browser
+            </td>
+            <td>
+              At most one hour. Erased the moment it is used, or as soon as your email is
+              verified in a different browser
+            </td>
+          </tr>
+          <tr>
             <td>Notes you receive</td>
             <td>Your inbox</td>
             <td>Until you delete them, or the account</td>
@@ -165,13 +177,16 @@ export default function PrivacyPage() {
 
       <h2>Cookies</h2>
       <p>
-        Three first-party cookies, all set by the sign-in library and none of them for tracking.
-        Two are set on any visit, including by someone who only writes you a note: a CSRF token
-        and a return-address cookie, both of which exist to make signing in safe. The third is a
-        session cookie, added only after you sign in. All three are readable only by the server,
-        never by scripts in the page, and there are no advertising, analytics or tracking cookies.
-        Anonify sets nothing on the page you write a note on; these come from the sign-in library
-        loading on every page.
+        Four first-party cookies, none of them for tracking. Three come from the sign-in library.
+        Two of those are set on any visit, including by someone who only writes you a note: a CSRF
+        token and a return-address cookie, both of which exist to make signing in safe. The third
+        is a session cookie, added only after you sign in. The fourth is set only when you create
+        an account: the one-time ticket above, which signs that browser in once your email is
+        verified. It lasts at most an hour, and stops working after one use or once your email is
+        verified in any other browser. All four are readable only by
+        the server, never by scripts in the page, and there are no advertising, analytics or
+        tracking cookies. Anonify sets nothing on the page you write a note on; the two that appear
+        there come from the sign-in library loading on every page.
       </p>
 
       <h2>Who else processes your data</h2>

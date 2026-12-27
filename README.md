@@ -112,11 +112,11 @@ npm run build && npm start  # production build and server
 npm run lint                # ESLint
 npm run verify:moderation   # TypeScript model vs scikit-learn parity
 npm run verify:baseurl      # origin resolution: NEXTAUTH_URL, VERCEL_URL, localhost
-npm run verify:share        # wa.me link encoding
+npm run verify:share        # WhatsApp link encoding
 npm run verify:ratelimit-keys  # account-deletion purge keys and pattern
 npm run verify:prompts      # every starter prompt is sendable and unblocked
 npm run export:reports      # summarise reported notes; add -- --write for the CSV
-npm run test:e2e            # 99 end-to-end API checks against a running server
+npm run test:e2e            # end-to-end API checks against a running server (prints its total)
 npm run migrate:emails      # report mixed-case stored emails; add -- --apply to fix
 ```
 

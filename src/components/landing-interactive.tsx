@@ -1,9 +1,53 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Loader2, ShieldCheck, ShieldX } from 'lucide-react';
+import type { Verdict } from '@/lib/moderate.ts';
 import { cn } from '@/lib/utils';
+
+/**
+ * Plays each child's motion (globals.css) as that child itself scrolls into view: its
+ * direct children, and the children of a [data-stagger] list. Triggering the whole block
+ * at once finished the motion before its lower cards were on screen. A child already on
+ * screen at load is left alone, so nothing visible blinks out, and without script
+ * nothing is hidden.
+ */
+export function Reveal({ className, children }: { className?: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // Children arriving together (a row of cards) follow one another.
+        entries
+          .filter((entry) => entry.isIntersecting)
+          .forEach(({ target }, i) => {
+            const item = target as HTMLElement;
+            item.style.setProperty('--step', `${i * 140}ms`);
+            item.dataset.inview = 'true';
+            observer.unobserve(item);
+          });
+      },
+      // Far enough in to be seen; fixed, so on a very tall screen the last items still get there.
+      { rootMargin: '0px 0px -120px 0px' }
+    );
+    ref.current
+      ?.querySelectorAll<HTMLElement>(
+        ':scope > :not([data-stagger]), :scope > [data-stagger] > *'
+      )
+      .forEach((item) => {
+        if (item.getBoundingClientRect().top < window.innerHeight) return;
+        item.dataset.inview = 'false';
+        observer.observe(item);
+      });
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className={className}>
+      {children}
+    </div>
+  );
+}
 
 /** Native <details> can't animate open — closed content isn't rendered — so this is a
  *  minimal accordion using the 0fr→1fr grid trick, which transitions in every modern browser. */
@@ -64,27 +108,37 @@ export function FaqList({ items }: { items: { q: string; a: string }[] }) {
   );
 }
 
-const SAMPLES = [
-  {
-    label: 'Say something nice',
-    text: "You probably don't know this, but you made my first week here so much easier.",
-  },
-  { label: 'Try an insult', text: 'shut up already, you idiot' },
-  // Deliberately a kind note, not abuse. It shows the filter reads Hinglish without
-  // punishing it — ordinary code-mixed Hindi scores 5% and is delivered.
-  {
-    label: 'Try Hinglish',
-    text: 'Ye anonymous hai isliye bol raha hoon, tere jokes bekar hain par main har baar hasta hoon',
-  },
-];
+type Sample = { label: string; text: string; verdict: Verdict };
 
-type Verdict = { blocked: boolean; reason: 'term' | 'score'; score: number };
+const SAMPLE_MS = 3000;
 
-export function FilterDemo() {
-  const [text, setText] = useState(SAMPLES[0].text);
-  const [verdict, setVerdict] = useState<Verdict | null>(null);
+export function FilterDemo({ samples }: { samples: Sample[] }) {
+  const [text, setText] = useState(samples[0].text);
+  const [verdict, setVerdict] = useState<Verdict | null>(samples[0].verdict);
+  // The samples play in a loop until the visitor takes over; carrying on after that
+  // would overwrite what they are writing.
+  const [playing, setPlaying] = useState(true);
   const [isScoring, setIsScoring] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const verdictRef = useRef<HTMLDivElement>(null);
+
+  // Animated from here rather than by remounting on a key, which would drop the caret.
+  const show = useCallback((sample: Sample) => {
+    setText(sample.text);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const easing = 'cubic-bezier(0.33, 0.6, 0.35, 1)';
+    inputRef.current?.animate([{ opacity: 0, translate: '64px 0' }, {}], {
+      duration: 600,
+      easing,
+    });
+    // The verdict follows the note it judges.
+    verdictRef.current?.animate([{ opacity: 0, translate: '0 16px' }, {}], {
+      duration: 450,
+      delay: 350,
+      easing,
+      fill: 'backwards',
+    });
+  }, []);
 
   // Put the caret in the demo on arrival so it visibly invites editing. Restricted to
   // large screens with a real pointer: on touch this would open the keyboard and scroll
@@ -101,6 +155,20 @@ export function FilterDemo() {
   }, []);
 
   useEffect(() => {
+    if (!playing || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = setTimeout(() => {
+      const current = samples.findIndex((sample) => sample.text === text);
+      show(samples[(current + 1) % samples.length]);
+    }, SAMPLE_MS);
+    return () => clearTimeout(timer);
+  }, [playing, text, samples, show]);
+
+  useEffect(() => {
+    const scored = samples.find((sample) => sample.text === text);
+    if (scored) {
+      setVerdict(scored.verdict);
+      return;
+    }
     const sample = text.trim();
     if (!sample) {
       setVerdict(null);
@@ -126,16 +194,19 @@ export function FilterDemo() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [text]);
+  }, [text, samples]);
 
   return (
     <div className="rounded-2xl border border-leaf bg-white p-5 shadow-sm md:p-6">
       <div className="flex flex-wrap gap-2">
-        {SAMPLES.map((sample) => (
+        {samples.map((sample) => (
           <button
             key={sample.label}
             type="button"
-            onClick={() => setText(sample.text)}
+            onClick={() => {
+              setPlaying(false);
+              show(sample);
+            }}
             className={cn(
               'rounded-full border px-3 py-1.5 text-xs font-medium transition-[color,background-color,border-color,transform] duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive motion-reduce:transition-none motion-reduce:active:scale-100',
               text === sample.text
@@ -151,17 +222,31 @@ export function FilterDemo() {
       <label htmlFor="demo" className="mt-4 block text-sm font-semibold text-stone-900">
         Write a note
       </label>
-      <textarea
-        id="demo"
-        ref={inputRef}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        rows={3}
-        maxLength={300}
-        className="mt-2 w-full resize-none rounded-lg border border-leaf bg-stone-50 p-3 font-display text-lg leading-relaxed text-stone-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-olive"
-      />
+      {/* The box is the wrapper, so a new note slides inside it while the frame stays put. */}
+      <div className="mt-2 overflow-hidden rounded-lg border border-leaf bg-stone-50 focus-within:ring-2 focus-within:ring-olive">
+        <textarea
+          id="demo"
+          ref={inputRef}
+          value={text}
+          onPointerDown={() => setPlaying(false)}
+          onKeyDown={() => setPlaying(false)}
+          onChange={(e) => {
+            setPlaying(false);
+            setText(e.target.value);
+          }}
+          rows={3}
+          maxLength={300}
+          className="block w-full resize-none bg-transparent p-3 font-display text-lg leading-relaxed text-stone-800 focus:outline-none"
+        />
+      </div>
 
-      <div className="mt-4 flex items-center justify-between gap-4" aria-live="polite">
+      {/* Silent while the samples loop: a screen reader would announce one every 3s.
+          Two lines tall on phones, where one verdict wraps and would shift the page. */}
+      <div
+        ref={verdictRef}
+        className="mt-4 flex min-h-10 items-center justify-between gap-4 sm:min-h-0"
+        aria-live={playing ? 'off' : 'polite'}
+      >
         {verdict ? (
           <>
             <p
@@ -206,7 +291,7 @@ export function FilterDemo() {
       >
         <div
           className={cn(
-            'h-full rounded-full transition-all duration-300 motion-reduce:transition-none',
+            'h-full rounded-full transition-all duration-700 motion-reduce:transition-none',
             verdict?.blocked ? 'bg-red-500' : 'bg-sage'
           )}
           style={{ width: `${verdict?.reason === 'term' ? 100 : (verdict?.score ?? 0)}%` }}

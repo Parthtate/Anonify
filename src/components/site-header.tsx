@@ -28,8 +28,8 @@ export function SiteHeader({ homeHref = '/', children }: SiteHeaderProps) {
           aria-label="Anonify home"
           className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper focus-visible:ring-offset-2 focus-visible:ring-offset-olive"
         >
-          {/* Kept in its original black rather than inverted to cream. */}
-          <Logo />
+          {/* Cream like the wordmark: the original black all but vanished on olive. */}
+          <Logo className="text-paper" />
           <span className="font-display text-xl font-bold tracking-wide text-paper">ANONIFY</span>
         </Link>
         {children && <nav className="flex items-center gap-1 sm:gap-2">{children}</nav>}

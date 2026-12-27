@@ -72,3 +72,15 @@ export function containsSlur(text: string): boolean {
 export function isOffensive(text: string): boolean {
   return containsSlur(text) || offensiveProbability(text) >= OFFENSIVE_THRESHOLD;
 }
+
+export type Verdict = { blocked: boolean; reason: 'term' | 'score'; score: number };
+
+/** What the landing-page demo shows. The blocklist runs ahead of the model, so a note
+ *  can be blocked on a low score; saying which one fired keeps the demo honest. */
+export function verdictFor(text: string): Verdict {
+  return {
+    blocked: isOffensive(text),
+    reason: containsSlur(text) ? 'term' : 'score',
+    score: Math.round(offensiveProbability(text) * 100),
+  };
+}

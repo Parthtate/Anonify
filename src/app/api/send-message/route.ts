@@ -69,6 +69,20 @@ export async function POST(request: Request) {
       );
     }
 
+    // Before the per-recipient cap, not after: a blocked note never arrives, so it
+    // must not spend the inbox's budget. Otherwise a few minutes of abuse that is
+    // never delivered locks real senders out for the hour. The per-IP cap above
+    // still bounds how often one sender can run the classifier.
+    if (isOffensive(parsed.data.content)) {
+      return Response.json(
+        {
+          message: 'Your message contains inappropriate content and cannot be sent.',
+          success: false,
+        },
+        { status: 400 }
+      );
+    }
+
     const byRecipient = await rateLimit(
       `send:to:${user.username}`,
       PER_RECIPIENT.limit,
@@ -78,16 +92,6 @@ export async function POST(request: Request) {
       return tooManyRequests(
         `@${user.username} has received a lot of notes in the last hour. Try again later.`,
         byRecipient.retryAfterSeconds
-      );
-    }
-
-    if (isOffensive(parsed.data.content)) {
-      return Response.json(
-        {
-          message: 'Your message contains inappropriate content and cannot be sent.',
-          success: false,
-        },
-        { status: 400 }
       );
     }
 
