@@ -4,11 +4,11 @@
 #   npm run build && npm start      # in one terminal
 #   npm run test:e2e                # in another
 #
-# Talks to the database named in .env and cleans up after itself. Never point it at a
-# database with real users: it deletes accounts matching /^(e2e_|tmp_|anonify_demo)/,
-# plus any account holding E2E_EMAIL (the suite signs up with that address, and a
-# leftover verified account on it would block sign-up), and clears the rate-limit
-# buckets so the suite is repeatable. Reports are NOT cleared wholesale — only the
+# Talks to the database named in .env and cleans up after itself: it deletes accounts
+# matching /^(e2e_|tmp_|anonify_demo)/ and clears the rate-limit buckets so the suite is
+# repeatable. It refuses to start if the database holds any other account. It used to
+# also delete any account holding E2E_EMAIL, and that removed a real account which had
+# signed up with the same address. Reports are NOT cleared wholesale — only the
 # suite's own probe rows are removed, because real reported notes are training data.
 #
 # E2E_EMAIL must be a real inbox you control. It falls back to BREVO_SENDER_EMAIL,
@@ -60,6 +60,7 @@ const fs=require('fs');
 const env=Object.fromEntries(fs.readFileSync('.env','utf8').split(/\r?\n/).filter(l=>l.includes('=')).map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1).trim()]));
 const m=require('mongoose');const crypto=require('crypto');
 m.connect(env.MONGODB_URI,{serverSelectionTimeoutMS:10000}).then(async()=>{
+  const TEST_NAMES=/^(e2e_|tmp_|anonify_demo)/;
   const col=m.connection.collection('users');const rl=m.connection.collection('ratelimits');const rep=m.connection.collection('reports');
   $1
   process.exit(0);
@@ -69,7 +70,14 @@ m.connect(env.MONGODB_URI,{serverSelectionTimeoutMS:10000}).then(async()=>{
 
 echo "server=$B  user=$U"
 echo "--- preflight: clear test accounts and rate-limit buckets ---"
-dbnode "const r=await col.deleteMany({\$or:[{username:/^(e2e_|tmp_|anonify_demo)/},{email:(env.E2E_EMAIL||env.BREVO_SENDER_EMAIL)}]});await rl.deleteMany({});console.log('  cleared '+r.deletedCount+' leftover test account(s)');"
+# Read-only, and before any write. Fails closed: no number means no run.
+REAL=$(dbnode "console.log(await col.countDocuments({username:{\$not:TEST_NAMES}}))")
+if [ "$REAL" != "0" ]; then
+  echo "REFUSED: the database in .env holds ${REAL} account(s) this suite did not create."
+  echo "         Point MONGODB_URI at an empty test database. Nothing was changed."
+  exit 1
+fi
+dbnode "const r=await col.deleteMany({username:TEST_NAMES});await rl.deleteMany({});console.log('  cleared '+r.deletedCount+' leftover test account(s)');"
 
 echo "--- sign-up and verification ---"
 req GET "/api/check-username-unique?username=$U";              check "username availability" 200 "unique"
@@ -479,7 +487,7 @@ echo "      reports left untouched: $REPORTS (anonymous by design, never deleted
 
 echo
 echo "--- cleanup ---"
-dbnode "const r=await col.deleteMany({\$or:[{username:/^(e2e_|tmp_|anonify_demo)/},{email:(env.E2E_EMAIL||env.BREVO_SENDER_EMAIL)}]});await rl.deleteMany({});console.log('  removed '+r.deletedCount+' test account(s); users now '+await col.countDocuments());"
+dbnode "const r=await col.deleteMany({username:TEST_NAMES});await rl.deleteMany({});console.log('  removed '+r.deletedCount+' test account(s); users now '+await col.countDocuments());"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

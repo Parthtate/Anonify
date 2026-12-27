@@ -126,7 +126,8 @@ npm run migrate:emails      # report mixed-case emails; add -- --apply to write
 ```
 
 `npm run test:e2e` **writes to the database in `.env`**, sends real email, and
-deletes the accounts it creates. Never point it at a database with real users.
+deletes the accounts it creates. Never point it at a database with real users; it
+refuses to start if the database holds any account whose name it did not generate.
 
 On Windows, stop the server before `npm run build` — a running `next start` holds
 `.next` open and the build can land incomplete.
